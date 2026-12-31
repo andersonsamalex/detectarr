@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Detectarr</title></head>
+<body>
+<div id="detectarrPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox,emby-textarea">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="detectarrForm">
+                <h2>Triggers</h2>
+                <p class="fieldDescription">Describe what to look for the way you would caption a photo, one description per line.
+                    Look-alikes are harmless things that get mistaken for the trigger. Raise the threshold if there are false alarms, lower it if appearances are missed.</p>
+                <div id="detectarrTriggers"></div>
+                <button is="emby-button" type="button" id="detectarrAdd" class="raised"><span>Add trigger</span></button>
+
+                <h2>Libraries</h2>
+                <p class="fieldDescription">Select none to scan all of them.</p>
+                <div id="detectarrLibraries"></div>
+
+                <h2>Indicator</h2>
+                <div class="inputContainer"><input is="emby-input" type="number" id="WarningSeconds" min="0" max="600" step="1" required label="Warn this many seconds ahead (yellow)" /></div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="MergeGapSeconds" min="0" max="600" step="0.5" required label="Bridge off-screen gaps up to (seconds)" />
+                    <div class="fieldDescription">The indicator stays red if the trigger returns within this time.</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="Position" label="Position">
+                        <option value="TopLeft">Top left</option>
+                        <option value="TopRight">Top right</option>
+                        <option value="BottomLeft">Bottom left</option>
+                        <option value="BottomRight">Bottom right</option>
+                    </select>
+                </div>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="ShowTriggerName" /><span>Show the name of the trigger</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="MarkAsDefault" /><span>Also flag the track as default, so that it is preferred over other external subtitles</span></label>
+
+                <h2>Detection</h2>
+                <div class="inputContainer"><input is="emby-input" type="number" id="SamplesPerSecond" min="0.2" max="10" step="0.1" required label="Frames checked per second" /></div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="MinimumHits" min="1" max="100" step="1" required label="Matching frames needed" />
+                    <div class="fieldDescription">1 also catches very short flashes, but causes more false alarms.</div>
+                </div>
+                <div class="selectContainer">
+                    <select is="emby-select" id="Detail" label="Detail">
+                        <option value="Standard">Standard</option>
+                        <option value="Fine">Fine (finds smaller objects, several times slower)</option>
+                    </select>
+                </div>
+                <div class="inputContainer"><input is="emby-input" type="number" id="Threads" min="0" step="1" required label="CPU threads (0 = half of the cores)" /></div>
+
+                <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second and detail need a new scan of the videos.</p>
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            const pluginId = '6f1c1a52-0f0e-4a52-9d0b-6c7f0f4a7d31';
+            const page = document.querySelector('#detectarrPage');
+            const field = id => page.querySelector('#' + id);
+            const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'Threads'];
+            const checks = ['ShowTriggerName', 'MarkAsDefault'];
+            const selects = ['Position', 'Detail'];
+
+            // No template placeholders in this file: Jellyfin replaces them with translations.
+            function addTrigger(trigger) {
+                const row = document.createElement('div');
+                row.className = 'detectarrTrigger paperList';
+                row.style.cssText = 'padding:1em;margin:0 0 1em';
+                row.innerHTML = `
+                    <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" data-field="Enabled" /><span>Enabled</span></label>
+                    <div class="inputContainer"><input is="emby-input" type="text" data-field="Name" required label="Name" /></div>
+                    <label class="inputContainer" style="display:block"><span class="inputLabel">Descriptions</span><textarea is="emby-textarea" rows="4" data-field="Prompts" required class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
+                    <label class="inputContainer" style="display:block"><span class="inputLabel">Look-alikes</span><textarea is="emby-textarea" rows="3" data-field="LookAlikes" class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
+                    <div class="inputContainer"><input is="emby-input" type="number" data-field="Threshold" min="0.05" max="1" step="0.01" required label="Threshold (0.05 - 1)" /></div>
+                    <button is="emby-button" type="button" class="raised"><span>Remove</span></button>`;
+                const get = name => row.querySelector('[data-field=' + name + ']');
+                get('Enabled').checked = trigger.Enabled;
+                ['Name', 'Prompts', 'LookAlikes', 'Threshold'].forEach(name => { get(name).value = trigger[name]; });
+                row.querySelector('button').addEventListener('click', () => row.remove());
+                field('detectarrTriggers').appendChild(row);
+            }
+
+            function readTriggers() {
+                return Array.from(page.querySelectorAll('.detectarrTrigger')).map(row => {
+                    const get = name => row.querySelector('[data-field=' + name + ']');
+                    return {
+                        Enabled: get('Enabled').checked,
+                        Name: get('Name').value,
+                        Prompts: get('Prompts').value,
+                        LookAlikes: get('LookAlikes').value,
+                        Threshold: parseFloat(get('Threshold').value)
+                    };
+                });
+            }
+
+            function showLibraries(folders, selected) {
+                const list = field('detectarrLibraries');
+                list.replaceChildren();
+                folders.forEach(folder => {
+                    const label = document.createElement('label');
+                    label.className = 'checkboxContainer';
+                    label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
+                    label.querySelector('span').textContent = folder.Name;
+                    const box = label.querySelector('input');
+                    box.dataset.library = folder.ItemId;
+                    box.checked = selected.includes(folder.ItemId);
+                    list.appendChild(label);
+                });
+            }
+
+            page.addEventListener('pageshow', () => {
+                Dashboard.showLoadingMsg();
+                Promise.all([ApiClient.getPluginConfiguration(pluginId), ApiClient.getVirtualFolders()]).then(([config, folders]) => {
+                    field('detectarrTriggers').replaceChildren();
+                    config.Triggers.forEach(addTrigger);
+                    showLibraries(folders, config.LibraryIds);
+                    numbers.concat(selects).forEach(id => { field(id).value = config[id]; });
+                    checks.forEach(id => { field(id).checked = config[id]; });
+                }).finally(() => Dashboard.hideLoadingMsg());
+            });
+
+            field('detectarrAdd').addEventListener('click', () =>
+                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.8 }));
+
+            field('detectarrForm').addEventListener('submit', event => {
+                event.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(config => {
+                    config.Triggers = readTriggers();
+                    config.LibraryIds = Array.from(page.querySelectorAll('[data-library]:checked')).map(box => box.dataset.library);
+                    numbers.forEach(id => { config[id] = parseFloat(field(id).value); });
+                    selects.forEach(id => { config[id] = field(id).value; });
+                    checks.forEach(id => { config[id] = field(id).checked; });
+                    return ApiClient.updatePluginConfiguration(pluginId, config);
+                }).then(result => Dashboard.processPluginConfigurationUpdateResult(result));
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

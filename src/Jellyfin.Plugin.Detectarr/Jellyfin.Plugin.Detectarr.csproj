@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Copies the managed ONNX Runtime assemblies next to the plugin. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Provided by the server at runtime, so never shipped. -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Jellyfin.Model" Version="12.0.0" ExcludeAssets="runtime" />
+    <!-- Do not update blindly: 1.29 and later send telemetry to Microsoft on Linux and macOS. build.sh checks for it. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.27.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration/configPage.html" />
+    <EmbeddedResource Include="Resources/bpe_simple_vocab_16e6.txt.gz" LogicalName="clip-vocab.gz" />
+    <InternalsVisibleTo Include="Jellyfin.Plugin.Detectarr.Tests" />
+  </ItemGroup>
+</Project>
