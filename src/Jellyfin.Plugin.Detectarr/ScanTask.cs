@@ -21,7 +21,8 @@ public sealed class ScanTask(
     IMediaEncoder mediaEncoder,
     ModelStore modelStore,
     VideoScanner scanner,
-    ScoreCache cache,
+    ItemCache cache,
+    TrackBuilder trackBuilder,
     SubtitlePublisher publisher,
     ILogger<ScanTask> logger) : IScheduledTask
 {
@@ -78,7 +79,12 @@ public sealed class ScanTask(
                 $"{ModelStore.ModelId}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
             var runtime = TimeSpan.FromTicks(video.RunTimeTicks ?? 0).TotalSeconds;
 
-            var scan = await cache.LoadAsync(video.Id, source, cancellationToken).ConfigureAwait(false);
+            var scan = await cache.LoadAsync<CachedScan>(video.Id, cancellationToken).ConfigureAwait(false);
+            if (scan?.Source != source)
+            {
+                scan = null; // the file or the scan settings changed
+            }
+
             if (settings.Triggers.Any(t => scan?.Scores.ContainsKey(t.Prompts.Key) != true))
             {
                 scorer ??= await CreateScorerAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -120,34 +126,25 @@ public sealed class ScanTask(
                 await cache.SaveAsync(video.Id, scan, cancellationToken).ConfigureAwait(false);
             }
 
-            var script = BuildScript(scan, settings, runtime);
-            await publisher.PublishAsync(video, script, settings.MarkAsDefault, cancellationToken).ConfigureAwait(false);
+            var tracks = scan is null
+                ? [] // no triggers configured
+                : await trackBuilder.BuildAsync(video, FindAppearances(scan, settings, runtime), scan.AspectRatio, settings, cancellationToken).ConfigureAwait(false);
+            await publisher.PublishAsync(video, tracks, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>Returns null if no trigger appears.</summary>
-    internal static string? BuildScript(CachedScan? scan, ScanSettings settings, double runtime)
+    /// <summary>Returns the appearances of every trigger.</summary>
+    private static List<IReadOnlyList<Appearance>> FindAppearances(CachedScan scan, ScanSettings settings, double runtime)
     {
-        if (scan is null)
-        {
-            return null; // no triggers configured
-        }
-
         var interval = 1 / scan.SamplesPerSecond;
-        var tracks = settings.Triggers
+        return settings.Triggers
             .Select(trigger =>
             {
                 var scores = scan.Scores[trigger.Prompts.Key];
                 var duration = runtime > 0 ? runtime : scores.Length * interval;
-                return new TriggerTrack(
-                    trigger.Name,
-                    TriggerTimeline.Build(scores, interval, duration, new TimelineOptions(trigger.Threshold, settings.MergeGapSeconds, settings.MinimumHits)));
+                return TriggerTimeline.Build(scores, interval, duration, new TimelineOptions(trigger.Threshold, settings.MergeGapSeconds, settings.MinimumHits));
             })
-            .Where(track => track.Appearances.Count > 0)
             .ToList();
-        return tracks.Count == 0
-            ? null
-            : AssWriter.Write(tracks, new AssOptions(settings.WarningSeconds, settings.Position, settings.ShowTriggerName, scan.AspectRatio));
     }
 
     private async Task<ClipScorer> CreateScorerAsync(ScanSettings settings, CancellationToken cancellationToken)
@@ -182,7 +179,7 @@ public sealed class ScanTask(
     private sealed class ModelUnavailableException(string message, Exception inner) : Exception(message, inner);
 }
 
-public sealed record ActiveTrigger(string Name, double Threshold, TriggerPrompts Prompts);
+public sealed record ActiveTrigger(double Threshold, TriggerPrompts Prompts);
 
 /// <summary>The configuration with everything out of range corrected.</summary>
 public sealed record ScanSettings(
@@ -193,15 +190,14 @@ public sealed record ScanSettings(
     int MinimumHits,
     double SamplesPerSecond,
     DetailLevel Detail,
-    IndicatorPosition Position,
-    bool ShowTriggerName,
+    string SubtitleLanguage,
     bool MarkAsDefault,
     int Threads)
 {
     public static ScanSettings From(PluginConfiguration configuration) => new(
         configuration.Triggers
             .Where(t => t.Enabled)
-            .Select(t => new ActiveTrigger(t.Name, Math.Clamp(t.Threshold, 0.05, 1), CreatePrompts(t)))
+            .Select(t => new ActiveTrigger(Math.Clamp(t.Threshold, 0.05, 1), CreatePrompts(t)))
             .Where(t => t.Prompts.Prompts.Count > 0)
             .ToList(),
         configuration.LibraryIds.Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty).ToHashSet(),
@@ -210,8 +206,7 @@ public sealed record ScanSettings(
         Math.Clamp(configuration.MinimumHits, 1, 100),
         Math.Clamp(configuration.SamplesPerSecond, 0.2, 10),
         configuration.Detail,
-        configuration.Position,
-        configuration.ShowTriggerName,
+        configuration.SubtitleLanguage,
         configuration.MarkAsDefault,
         configuration.Threads > 0 ? Math.Min(configuration.Threads, Environment.ProcessorCount) : Math.Max(1, Environment.ProcessorCount / 2));
 

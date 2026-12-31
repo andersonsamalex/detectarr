@@ -8,7 +8,7 @@
             <form id="detectarrForm">
                 <h2>Triggers</h2>
                 <p class="fieldDescription">Describe what to look for the way you would caption a photo, one description per line.
-                    Look-alikes are harmless things that get mistaken for the trigger. Raise the threshold if there are false alarms, lower it if appearances are missed.</p>
+                    Look-alikes are harmless things that get mistaken for the trigger. None of this is shown during playback. Raise the threshold if there are false alarms, lower it if appearances are missed.</p>
                 <div id="detectarrTriggers"></div>
                 <button is="emby-button" type="button" id="detectarrAdd" class="raised"><span>Add trigger</span></button>
 
@@ -22,15 +22,10 @@
                     <input is="emby-input" type="number" id="MergeGapSeconds" min="0" max="600" step="0.5" required label="Bridge off-screen gaps up to (seconds)" />
                     <div class="fieldDescription">The indicator stays red if the trigger returns within this time.</div>
                 </div>
-                <div class="selectContainer">
-                    <select is="emby-select" id="Position" label="Position">
-                        <option value="TopLeft">Top left</option>
-                        <option value="TopRight">Top right</option>
-                        <option value="BottomLeft">Bottom left</option>
-                        <option value="BottomRight">Bottom right</option>
-                    </select>
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="SubtitleLanguage" required label="Your language" />
+                    <div class="fieldDescription">A language code such as eng. Videos originally in another language get a second track that also contains the dialogue subtitles in this language.</div>
                 </div>
-                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="ShowTriggerName" /><span>Show the name of the trigger</span></label>
                 <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="MarkAsDefault" /><span>Also flag the track as default, so that it is preferred over other external subtitles</span></label>
 
                 <h2>Detection</h2>
@@ -58,8 +53,8 @@
             const page = document.querySelector('#detectarrPage');
             const field = id => page.querySelector('#' + id);
             const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'Threads'];
-            const checks = ['ShowTriggerName', 'MarkAsDefault'];
-            const selects = ['Position', 'Detail'];
+            const checks = ['MarkAsDefault'];
+            const texts = ['SubtitleLanguage', 'Detail'];
 
             // No template placeholders in this file: Jellyfin replaces them with translations.
             function addTrigger(trigger) {
@@ -114,7 +109,7 @@
                     field('detectarrTriggers').replaceChildren();
                     config.Triggers.forEach(addTrigger);
                     showLibraries(folders, config.LibraryIds);
-                    numbers.concat(selects).forEach(id => { field(id).value = config[id]; });
+                    numbers.concat(texts).forEach(id => { field(id).value = config[id]; });
                     checks.forEach(id => { field(id).checked = config[id]; });
                 }).finally(() => Dashboard.hideLoadingMsg());
             });
@@ -129,7 +124,7 @@
                     config.Triggers = readTriggers();
                     config.LibraryIds = Array.from(page.querySelectorAll('[data-library]:checked')).map(box => box.dataset.library);
                     numbers.forEach(id => { config[id] = parseFloat(field(id).value); });
-                    selects.forEach(id => { config[id] = field(id).value; });
+                    texts.forEach(id => { config[id] = field(id).value; });
                     checks.forEach(id => { config[id] = field(id).checked; });
                     return ApiClient.updatePluginConfiguration(pluginId, config);
                 }).then(result => Dashboard.processPluginConfigurationUpdateResult(result));

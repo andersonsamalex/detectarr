@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds dist/detectarr_<version>.zip, ready to be unpacked into Jellyfin's plugin folder.
+# Builds dist/detectarr_<version>.zip in the layout that Jellyfin's plugin installer expects.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -34,10 +34,11 @@ cat > "$out/meta.json" <<JSON
   "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "version": "$version",
   "status": "Active",
-  "autoUpdate": false,
+  "autoUpdate": true,
   "assemblies": ["Jellyfin.Plugin.Detectarr.dll", "Microsoft.ML.OnnxRuntime.dll", "System.Numerics.Tensors.dll"]
 }
 JSON
 
-(cd dist && python3 -m zipfile -c "detectarr_$version.zip" "Detectarr_$version")
+# Jellyfin creates the folder itself, so the files sit at the top of the archive.
+(cd "$out" && python3 -m zipfile -c "../detectarr_$version.zip" *)
 echo "dist/detectarr_$version.zip"

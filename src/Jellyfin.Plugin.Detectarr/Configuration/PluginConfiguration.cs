@@ -2,14 +2,6 @@ using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Detectarr.Configuration;
 
-public enum IndicatorPosition
-{
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight
-}
-
 public enum DetailLevel
 {
     /// <summary>Overlapping full-height squares across the frame.</summary>
@@ -21,6 +13,7 @@ public enum DetailLevel
 
 public sealed class TriggerDefinition
 {
+    /// <summary>Gets or sets the name, which is only shown on the settings page.</summary>
     public string Name { get; set; } = string.Empty;
 
     public bool Enabled { get; set; } = true;
@@ -77,9 +70,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     public DetailLevel Detail { get; set; } = DetailLevel.Standard;
 
-    public IndicatorPosition Position { get; set; } = IndicatorPosition.TopRight;
-
-    public bool ShowTriggerName { get; set; } = true;
+    /// <summary>Gets or sets the language viewers read. Its subtitles are merged into the track of videos in other languages.</summary>
+    public string SubtitleLanguage { get; set; } = "eng";
 
     /// <summary>Gets or sets a value indicating whether the track is also flagged default, so that it outranks other external subtitles.</summary>
     public bool MarkAsDefault { get; set; } = true;

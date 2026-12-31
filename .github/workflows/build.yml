@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+      - run: ./build.sh
+
+      # A new version number on the main branch is a release. The manifest is part of it, so
+      # .../releases/latest/download/manifest.json always lists every version.
+      - name: Release
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released"
+            exit 0
+          fi
+          previous=()
+          if [ "$(gh release list --limit 1 --json tagName --jq length)" != 0 ]; then
+            gh release download --pattern manifest.json --dir previous
+            previous=(previous/manifest.json)
+          fi
+          python3 update_manifest.py "$SERVER/releases/download/v$version" "${previous[@]}"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file dist/notes.md \
+            "dist/detectarr_$version.zip" dist/manifest.json

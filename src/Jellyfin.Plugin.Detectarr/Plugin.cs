@@ -38,7 +38,9 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<ModelStore>();
         serviceCollection.AddSingleton<VideoScanner>();
-        serviceCollection.AddSingleton<ScoreCache>();
+        serviceCollection.AddSingleton<ItemCache>();
+        serviceCollection.AddSingleton<Subtitles.DialogueReader>();
+        serviceCollection.AddSingleton<Subtitles.TrackBuilder>();
         serviceCollection.AddSingleton<Subtitles.SubtitlePublisher>();
     }
 }

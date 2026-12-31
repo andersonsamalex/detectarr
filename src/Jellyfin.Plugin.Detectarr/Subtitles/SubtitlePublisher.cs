@@ -1,5 +1,6 @@
 using System.Text;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.IO;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.IO;
@@ -7,62 +8,85 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.Detectarr.Subtitles;
 
-/// <summary>Stores the generated script where Jellyfin looks for external subtitles and refreshes the item.</summary>
+/// <param name="Script">The ASS script.</param>
+/// <param name="Language">The language of the dialogue in it, or null if there is none.</param>
+/// <param name="IsDefault">Whether to flag the track as default.</param>
+public sealed record SubtitleTrack(string Script, string? Language, bool IsDefault);
+
+/// <summary>Stores the generated scripts where Jellyfin looks for external subtitles and refreshes the item.</summary>
 public sealed class SubtitlePublisher(
     ILibraryManager libraryManager,
     IProviderManager providerManager,
     IFileSystem fileSystem,
+    IPathManager pathManager,
     ILogger<SubtitlePublisher> logger)
 {
-    // Jellyfin reads the flags and the track title from the file name.
-    private const string ForcedSuffix = ".Detectarr.forced.ass";
-    private const string DefaultForcedSuffix = ".Detectarr.default.forced.ass";
+    private const string Tag = ".Detectarr.";
 
-    /// <param name="video">The video.</param>
-    /// <param name="script">The ASS script, or null if the video has no triggers.</param>
-    /// <param name="markAsDefault">Whether to flag the track as default as well as forced.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    public async Task PublishAsync(Video video, string? script, bool markAsDefault, CancellationToken cancellationToken)
+    /// <summary>Whether a file is named like one of our tracks.</summary>
+    public static bool IsOurName(string path) => Path.GetFileName(path).Contains(Tag, StringComparison.Ordinal);
+
+    /// <summary>Makes the given tracks the only ones of ours that the video has.</summary>
+    public async Task PublishAsync(Video video, IReadOnlyList<SubtitleTrack> tracks, CancellationToken cancellationToken)
     {
         var baseName = Path.GetFileNameWithoutExtension(video.Path);
         var mediaFolder = video.ContainingFolderPath;
         var internalFolder = video.GetInternalMetadataPath();
-        var fileName = baseName + (markAsDefault ? DefaultForcedSuffix : ForcedSuffix);
+        string[] folders = libraryManager.GetLibraryOptions(video).SaveSubtitlesWithMedia
+            ? [mediaFolder, internalFolder]
+            : [internalFolder];
 
-        string? written = null;
-        var changed = false;
-        if (script is not null)
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var track in tracks)
         {
-            string[] folders = libraryManager.GetLibraryOptions(video).SaveSubtitlesWithMedia
-                ? [mediaFolder, internalFolder]
-                : [internalFolder];
-            (written, changed) = await WriteToFirstWritableAsync(folders, fileName, script, cancellationToken).ConfigureAwait(false);
+            written.Add(await WriteToFirstWritableAsync(folders, baseName + GetSuffix(track), track.Script, cancellationToken).ConfigureAwait(false));
         }
 
-        // Remove what earlier runs left under another location or flag combination.
-        foreach (var folder in new[] { mediaFolder, internalFolder })
+        // Remove what earlier runs left under another location, language or flag combination.
+        foreach (var folder in new[] { mediaFolder, internalFolder }.Where(Directory.Exists))
         {
-            foreach (var suffix in new[] { ForcedSuffix, DefaultForcedSuffix })
+            foreach (var path in Directory.EnumerateFiles(folder).ToList())
             {
-                var path = Path.Combine(folder, baseName + suffix);
-                if (path != written && await IsOursAsync(path, cancellationToken).ConfigureAwait(false))
+                if (Path.GetFileName(path).StartsWith(baseName + Tag, StringComparison.Ordinal)
+                    && !written.Contains(path)
+                    && await IsOursAsync(path, cancellationToken).ConfigureAwait(false))
                 {
-                    changed |= TryDelete(path);
+                    TryDelete(path);
                 }
             }
         }
 
-        if (changed || (written is not null && !video.SubtitleFiles.Contains(written, StringComparer.Ordinal)))
+        if (written.SetEquals(video.SubtitleFiles.Where(IsOurName)))
         {
-            // Jellyfin's own change detection notices the subtitle file and re-reads the streams.
-            await providerManager.RefreshSingleItem(
-                video,
-                new MetadataRefreshOptions(new DirectoryService(fileSystem)) { MetadataRefreshMode = MetadataRefreshMode.Default },
-                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // Jellyfin's own change detection notices the subtitle files and re-reads the streams.
+        await providerManager.RefreshSingleItem(
+            video,
+            new MetadataRefreshOptions(new DirectoryService(fileSystem)) { MetadataRefreshMode = MetadataRefreshMode.Default },
+            cancellationToken).ConfigureAwait(false);
+
+        // External tracks come first, so the embedded ones just got new numbers. Jellyfin caches them by
+        // number and would show the wrong ones. It extracts them again when needed.
+        if (pathManager.GetSubtitleFolderPath(video.Id.ToString("N")) is { } cached && Directory.Exists(cached))
+        {
+            Directory.Delete(cached, true);
         }
     }
 
-    private async Task<(string Path, bool Changed)> WriteToFirstWritableAsync(string[] folders, string fileName, string script, CancellationToken cancellationToken)
+    /// <summary>Jellyfin reads the track title, language and flags from the file name.</summary>
+    private static string GetSuffix(SubtitleTrack track)
+        => Tag
+            + (track.Language is null ? string.Empty : track.Language + ".")
+            + (track.IsDefault ? "default." : string.Empty)
+
+            // With dialogue it is a full subtitle. Leaving "forced" to the other track makes every
+            // subtitle mode of Jellyfin pick the right one of the two.
+            + (track.Language is null ? "forced." : string.Empty)
+            + "ass";
+
+    private async Task<string> WriteToFirstWritableAsync(string[] folders, string fileName, string script, CancellationToken cancellationToken)
     {
         for (var i = 0; ; i++)
         {
@@ -78,13 +102,13 @@ public sealed class SubtitlePublisher(
 
                     if (await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) == script)
                     {
-                        return (path, false);
+                        return path;
                     }
                 }
 
                 Directory.CreateDirectory(folders[i]);
                 await File.WriteAllTextAsync(path, script, new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
-                return (path, true);
+                return path;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && i + 1 < folders.Length)
             {
@@ -95,27 +119,20 @@ public sealed class SubtitlePublisher(
 
     private static async Task<bool> IsOursAsync(string path, CancellationToken cancellationToken)
     {
-        if (!File.Exists(path))
-        {
-            return false;
-        }
-
         using var reader = new StreamReader(path);
         await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) == AssWriter.Marker;
     }
 
-    private bool TryDelete(string path)
+    private void TryDelete(string path)
     {
         try
         {
             File.Delete(path);
-            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Cannot delete outdated subtitle {Path}", path);
-            return false;
         }
     }
 }
