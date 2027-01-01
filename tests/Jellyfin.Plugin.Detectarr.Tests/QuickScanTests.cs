@@ -16,28 +16,32 @@ public class QuickScanTests
     }
 
     [Fact]
+    public void LooksAtReportedPartsEvenIfNothingIsSuspicious()
+        => Assert.Equal([(10, 30)], CloserLook.Find([Scores(40)], [0, 10, 20, 30], [(15, 21), (400, 500)]));
+
+    [Fact]
     public void QuietVideoNeedsNoCloserLook()
-        => Assert.Empty(CloserLook.Find([Scores(40)], [0, 10, 20, 30]));
+        => Assert.Empty(CloserLook.Find([Scores(40)], [0, 10, 20, 30], []));
 
     [Fact]
     public void LooksFromTheSampleBeforeToTheOneAfter()
-        => Assert.Equal([(10, 30)], CloserLook.Find([Scores(40), Scores(40, 20, 30)], [0, 10, 20, 30]));
+        => Assert.Equal([(10, 30)], CloserLook.Find([Scores(40), Scores(40, 20, 30)], [0, 10, 20, 30], []));
 
     [Fact]
     public void JoinsNeighbouringRanges()
-        => Assert.Equal([(0, 40)], CloserLook.Find([Scores(50, 10, 20), Scores(50, 30, 40)], [0, 10, 20, 30, 40]));
+        => Assert.Equal([(0, 40)], CloserLook.Find([Scores(50, 10, 20), Scores(50, 30, 40)], [0, 10, 20, 30, 40], []));
 
     [Fact]
     public void OnlyTheEdgesOfALongAppearanceNeedIt()
-        => Assert.Equal([(0, 10), (30, 40)], CloserLook.Find([Scores(50, 10, 40)], [0, 10, 20, 30, 40]));
+        => Assert.Equal([(0, 10), (30, 40)], CloserLook.Find([Scores(50, 10, 40)], [0, 10, 20, 30, 40], []));
 
     [Fact]
     public void HandlesTheEnds()
-        => Assert.Equal([(0, 10), (20, 40)], CloserLook.Find([Scores(40, 0, 10), Scores(40, 30, 40)], [0, 10, 20, 30]));
+        => Assert.Equal([(0, 10), (20, 40)], CloserLook.Find([Scores(40, 0, 10), Scores(40, 30, 40)], [0, 10, 20, 30], []));
 
     [Fact]
     public void SkipsWhatWasAlreadySeenSampleBySample()
-        => Assert.Equal([(0, 10)], CloserLook.Find([Scores(13, 10, 12)], [0, 10, 11, 12]));
+        => Assert.Equal([(0, 10)], CloserLook.Find([Scores(13, 10, 12)], [0, 10, 11, 12], []));
 
     [Fact]
     public void GrainIsTheSamePicture()

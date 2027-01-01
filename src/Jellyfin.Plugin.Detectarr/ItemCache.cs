@@ -49,6 +49,16 @@ public sealed class ItemCache(IApplicationPaths paths)
         }
     }
 
+    public void DeleteAll<T>()
+        where T : class
+    {
+        var folder = Path.GetDirectoryName(GetPath<T>(Guid.Empty))!;
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     /// <summary>Deletes results of items that are no longer in the library.</summary>
     public void Prune(ILibraryManager libraryManager)
     {

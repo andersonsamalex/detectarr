@@ -12,6 +12,17 @@
                 <div id="detectarrTriggers"></div>
                 <button is="emby-button" type="button" id="detectarrAdd" class="raised"><span>Add trigger</span></button>
 
+                <h2>Community data</h2>
+                <p class="fieldDescription">Optional. Viewers vote on <a is="emby-linkbutton" class="button-link" href="https://www.doesthedogdie.com" target="_blank" rel="noopener">DoesTheDogDie.com</a> whether a film or show contains a trigger. Videos they have ruled out for all of your triggers are not scanned, which can save a lot of time.
+                    Requires a key of your own, free for non-commercial use, from your profile page there. The TMDB or IMDb numbers of your films and shows are then sent to that site.</p>
+                <div class="inputContainer"><input is="emby-input" type="password" id="CommunityApiKey" autocomplete="new-password" label="DoesTheDogDie.com API key" /></div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="MinimumNoVotes" min="1" max="1000" step="1" required label="&quot;No&quot; votes needed to skip a trigger" />
+                    <div class="fieldDescription">And at most one "yes" for every 20 of them. Everything else is scanned.</div>
+                </div>
+                <p class="fieldDescription" id="detectarrTopicsStatus" role="status"></p>
+                <p><a is="emby-linkbutton" class="button-link" href="https://www.doesthedogdie.com" target="_blank" rel="noopener">Powered by DoesTheDogDie.com</a></p>
+
                 <h2>Libraries</h2>
                 <p class="fieldDescription">Select none to scan all of them.</p>
                 <div id="detectarrLibraries"></div>
@@ -58,9 +69,28 @@
             const pluginId = '6f1c1a52-0f0e-4a52-9d0b-6c7f0f4a7d31';
             const page = document.querySelector('#detectarrPage');
             const field = id => page.querySelector('#' + id);
-            const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'Threads'];
+            const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'MinimumNoVotes', 'Threads'];
             const checks = ['MarkAsDefault'];
-            const texts = ['SubtitleLanguage', 'Speed', 'Detail'];
+            const texts = ['SubtitleLanguage', 'Speed', 'Detail', 'CommunityApiKey'];
+
+            let topics = [];
+
+            function showTopics(select, selected) {
+                const known = topics.some(topic => topic.Id === selected);
+                const options = [{ Id: 0, Name: 'None (always scan)' }].concat(known || !selected ? [] : [{ Id: selected, Name: 'Topic ' + selected }], topics);
+                select.replaceChildren(...options.map(topic => new Option(topic.Name, topic.Id, false, topic.Id === selected)));
+            }
+
+            function loadTopics() {
+                const status = field('detectarrTopicsStatus');
+                return ApiClient.getJSON(ApiClient.getUrl('Detectarr/Topics')).then(result => {
+                    topics = result;
+                    status.textContent = topics.length ? 'The key works. Each trigger above can be linked to one of ' + topics.length + ' topics.' : '';
+                }, () => {
+                    topics = [];
+                    status.textContent = 'The list of topics could not be loaded. Check the key and the connection of the server.';
+                }).then(() => page.querySelectorAll('[data-field=TopicId]').forEach(select => showTopics(select, parseInt(select.value, 10))));
+            }
 
             // No template placeholders in this file: Jellyfin replaces them with translations.
             function addTrigger(trigger) {
@@ -73,10 +103,12 @@
                     <label class="inputContainer" style="display:block"><span class="inputLabel">Descriptions</span><textarea is="emby-textarea" rows="4" data-field="Prompts" required class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
                     <label class="inputContainer" style="display:block"><span class="inputLabel">Look-alikes</span><textarea is="emby-textarea" rows="3" data-field="LookAlikes" class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
                     <div class="inputContainer"><input is="emby-input" type="number" data-field="Threshold" min="0.05" max="1" step="0.01" required label="Threshold (0.05 - 1)" /></div>
+                    <div class="selectContainer"><select is="emby-select" data-field="TopicId" label="DoesTheDogDie.com topic"></select></div>
                     <button is="emby-button" type="button" class="raised"><span>Remove</span></button>`;
                 const get = name => row.querySelector('[data-field=' + name + ']');
                 get('Enabled').checked = trigger.Enabled;
                 ['Name', 'Prompts', 'LookAlikes', 'Threshold'].forEach(name => { get(name).value = trigger[name]; });
+                showTopics(get('TopicId'), trigger.TopicId);
                 row.querySelector('button').addEventListener('click', () => row.remove());
                 field('detectarrTriggers').appendChild(row);
             }
@@ -89,7 +121,8 @@
                         Name: get('Name').value,
                         Prompts: get('Prompts').value,
                         LookAlikes: get('LookAlikes').value,
-                        Threshold: parseFloat(get('Threshold').value)
+                        Threshold: parseFloat(get('Threshold').value),
+                        TopicId: parseInt(get('TopicId').value, 10)
                     };
                 });
             }
@@ -117,11 +150,12 @@
                     showLibraries(folders, config.LibraryIds);
                     numbers.concat(texts).forEach(id => { field(id).value = config[id]; });
                     checks.forEach(id => { field(id).checked = config[id]; });
+                    return loadTopics();
                 }).finally(() => Dashboard.hideLoadingMsg());
             });
 
             field('detectarrAdd').addEventListener('click', () =>
-                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.8 }));
+                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.8, TopicId: 0 }));
 
             field('detectarrForm').addEventListener('submit', event => {
                 event.preventDefault();
@@ -133,7 +167,10 @@
                     texts.forEach(id => { config[id] = field(id).value; });
                     checks.forEach(id => { config[id] = field(id).checked; });
                     return ApiClient.updatePluginConfiguration(pluginId, config);
-                }).then(result => Dashboard.processPluginConfigurationUpdateResult(result));
+                }).then(result => {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    return loadTopics();
+                });
             });
         })();
     </script>

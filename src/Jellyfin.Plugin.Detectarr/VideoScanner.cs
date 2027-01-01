@@ -6,7 +6,11 @@ using Jellyfin.Plugin.Detectarr.Vision;
 
 namespace Jellyfin.Plugin.Detectarr;
 
-public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Runtime, double SamplesPerSecond, ScanSpeed Speed, DetailLevel Detail, int Threads);
+public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Runtime, double SamplesPerSecond, ScanSpeed Speed, DetailLevel Detail, int Threads)
+{
+    /// <summary>Gets parts of the video, in seconds, that a quick scan must not skip.</summary>
+    public IReadOnlyList<(double Start, double End)> PartsToCheck { get; init; } = [];
+}
 
 /// <summary>Every nth sample from Start up to, but not including, End, or up to the end of the video.</summary>
 public sealed record SampleRange(int Start, int? End, int Every);
@@ -30,14 +34,14 @@ public sealed class VideoScanner
     private const double LongestTail = 86400;
 
     /// <param name="scorer">The detector.</param>
-    /// <param name="triggerCount">How many triggers the detector looks for.</param>
+    /// <param name="triggers">Which of the triggers of the detector to look for.</param>
     /// <param name="request">What to scan and how.</param>
     /// <param name="progress">Results of an earlier, interrupted scan; receives the results of this one.</param>
     /// <param name="onProgress">Receives the number of samples of the video that are done.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task<ScanResult> ScanAsync(
         ClipScorer scorer,
-        int triggerCount,
+        IReadOnlyList<int> triggers,
         ScanRequest request,
         ScanProgress progress,
         Action<int> onProgress,
@@ -46,11 +50,11 @@ public sealed class VideoScanner
         var all = new SampleRange(0, null, 1);
         if (request.Speed == ScanSpeed.Thorough)
         {
-            var pass = await ScanRangeAsync(scorer, triggerCount, request, all, FrameSkipping.None, progress, onProgress, cancellationToken).ConfigureAwait(false);
+            var pass = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.None, progress, onProgress, cancellationToken).ConfigureAwait(false);
             return new ScanResult(pass.AspectRatio, pass.SampleCount, pass.Scores);
         }
 
-        var coarse = await ScanRangeAsync(scorer, triggerCount, request, all, FrameSkipping.KeyFramesOnly, progress, onProgress, cancellationToken).ConfigureAwait(false);
+        var coarse = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.KeyFramesOnly, progress, onProgress, cancellationToken).ConfigureAwait(false);
         var keyFrames = coarse.Changes;
         if (coarse.SampleCount == 0)
         {
@@ -80,7 +84,10 @@ public sealed class VideoScanner
             }
         }
 
-        foreach (var (from, to) in CloserLook.Find(scores, seen.ToList()))
+        var reported = request.PartsToCheck
+            .Select(p => ((int)(p.Start * request.SamplesPerSecond), (int)Math.Ceiling(p.End * request.SamplesPerSecond)))
+            .ToList();
+        foreach (var (from, to) in CloserLook.Find(scores, seen.ToList(), reported))
         {
             Replace(await LookAsync(from, to, 1).ConfigureAwait(false), from, to);
         }
@@ -90,7 +97,7 @@ public sealed class VideoScanner
         async Task<ScanResult> LookAsync(int from, int to, int every)
         {
             var skipping = every > 1 ? FrameSkipping.Unreferenced : FrameSkipping.None;
-            var part = await ScanRangeAsync(scorer, triggerCount, request, new SampleRange(from, to, every), skipping, progress, _ => { }, cancellationToken).ConfigureAwait(false);
+            var part = await ScanRangeAsync(scorer, triggers, request, new SampleRange(from, to, every), skipping, progress, _ => { }, cancellationToken).ConfigureAwait(false);
             return new ScanResult(
                 part.AspectRatio,
                 part.SampleCount * every,
@@ -101,7 +108,7 @@ public sealed class VideoScanner
         {
             // The parts can be a frame too long or too short because of rounding.
             var length = Math.Min(part.SampleCount, to - from);
-            for (var t = 0; t < triggerCount; t++)
+            for (var t = 0; t < triggers.Count; t++)
             {
                 part.Scores[t].AsSpan(0, length).CopyTo(scores[t].AsSpan(from));
             }
@@ -111,7 +118,7 @@ public sealed class VideoScanner
     /// <summary>Scans a range of samples, or what an interrupted scan left of it.</summary>
     private static async Task<PassResult> ScanRangeAsync(
         ClipScorer scorer,
-        int triggerCount,
+        IReadOnlyList<int> triggers,
         ScanRequest request,
         SampleRange range,
         FrameSkipping skipping,
@@ -135,7 +142,7 @@ public sealed class VideoScanner
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var decoding = Task.Run(() => DecodeAsync(frames.Writer, stop.Token), CancellationToken.None);
 
-        var scores = Enumerable.Range(0, triggerCount).Select(t => new List<float>(earlier?.Scores[t] ?? [])).ToArray();
+        var scores = Enumerable.Range(0, triggers.Count).Select(t => new List<float>(earlier?.Scores[t] ?? [])).ToArray();
         var changes = new List<int>(earlier?.Changes ?? []);
         var aspectRatio = done > 0 ? earlier!.AspectRatio : 16 / 9d;
         try
@@ -222,9 +229,9 @@ public sealed class VideoScanner
                 var results = scorer.Score(input, batch.Count * layout.Count).Chunk(layout.Count);
                 foreach (var (views, samples) in results.Zip(batch.Select(b => b.Samples)))
                 {
-                    for (var t = 0; t < triggerCount; t++)
+                    for (var t = 0; t < triggers.Count; t++)
                     {
-                        scores[t].AddRange(Enumerable.Repeat(views.Max(view => view[t]), samples));
+                        scores[t].AddRange(Enumerable.Repeat(views.Max(view => view[triggers[t]]), samples));
                     }
                 }
 

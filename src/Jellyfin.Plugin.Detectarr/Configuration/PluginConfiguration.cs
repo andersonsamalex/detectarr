@@ -22,6 +22,8 @@ public enum DetailLevel
 
 public sealed class TriggerDefinition
 {
+    private int? _topicId;
+
     /// <summary>Gets or sets the name, which is only shown on the settings page.</summary>
     public string Name { get; set; } = string.Empty;
 
@@ -35,6 +37,13 @@ public sealed class TriggerDefinition
 
     /// <summary>Gets or sets the score (0-1) at which a frame counts as containing the trigger.</summary>
     public double Threshold { get; set; } = 0.8;
+
+    /// <summary>Gets or sets the matching topic on DoesTheDogDie.com; 0 means none. Triggers saved before this setting existed get it by name.</summary>
+    public int TopicId
+    {
+        get => _topicId ?? Name switch { "Spider" => 165, "Snake" => 214, "Needle" => 190, _ => 0 };
+        set => _topicId = value;
+    }
 }
 
 public sealed class PluginConfiguration : BasePluginConfiguration
@@ -86,6 +95,12 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets a value indicating whether the track is also flagged default, so that it outranks other external subtitles.</summary>
     public bool MarkAsDefault { get; set; } = true;
+
+    /// <summary>Gets or sets the user's own API key for DoesTheDogDie.com. Nothing is requested from there without one.</summary>
+    public string CommunityApiKey { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets how many "no" votes it takes to trust that a trigger does not occur.</summary>
+    public int MinimumNoVotes { get; set; } = 5;
 
     /// <summary>Gets or sets the CPU threads used for detection. 0 means half of the cores.</summary>
     public int Threads { get; set; }

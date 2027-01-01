@@ -11,8 +11,9 @@ public static class CloserLook
 
     /// <param name="scores">Scores so far, as [trigger][sample]. Samples that were not looked at repeat the one before.</param>
     /// <param name="seen">The samples that were looked at, ascending, starting with 0.</param>
+    /// <param name="reported">Ranges of samples to look at in any case.</param>
     /// <returns>Ranges of samples; the end is exclusive. They neither overlap nor touch.</returns>
-    public static IReadOnlyList<(int Start, int End)> Find(float[][] scores, IReadOnlyList<int> seen)
+    public static IReadOnlyList<(int Start, int End)> Find(float[][] scores, IReadOnlyList<int> seen, IReadOnlyList<(int Start, int End)> reported)
     {
         var count = scores.Length == 0 ? 0 : scores[0].Length;
         var ranges = new List<(int Start, int End)>();
@@ -21,7 +22,7 @@ public static class CloserLook
             var start = seen[k];
             var end = k + 1 < seen.Count ? seen[k + 1] : count;
             var isSettled = end - start == 1 // nothing in between
-                || scores.All(s => IsSettled(s[start], end < count ? s[end] : 0));
+                || (scores.All(s => IsSettled(s[start], end < count ? s[end] : 0)) && !reported.Any(r => r.Start < end && start < r.End));
             if (isSettled)
             {
                 continue;

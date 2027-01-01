@@ -1,5 +1,6 @@
 ## 0.4.0.0
 
+- Optional community data from DoesTheDogDie.com: videos for which viewers have ruled out all of your triggers are not scanned, single triggers they have ruled out no longer cause false alarms, and quick scans take a closer look at reported moments. Enter your own API key in the settings to use it.
 - A scan that is stopped in the middle of a video continues from there the next time, so it can run in a nightly time window. A crash costs about a minute of work.
 
 ## 0.3.0.0

@@ -9,7 +9,8 @@ the top right corner:
   stays red and counts to the final disappearance.
 
 The box never says what the trigger is. Several triggers at once are stacked. Everything runs on your server; no video
-leaves it.
+leaves it. Only if you enable [community data](#community-data), the TMDB or IMDb numbers of your films and shows are
+looked up online.
 
 **It will miss things.** The detector judges sampled still frames, and small, dark, blurred or partly hidden triggers
 can go unnoticed. Do not rely on it where a miss would be harmful.
@@ -30,6 +31,24 @@ Only Linux x64 with Jellyfin 12.4 has been tested.
 4. Run **Scan videos for triggers** in Dashboard > Scheduled Tasks. Add a schedule there to cover new videos.
 
 The first run downloads the detection model (about 600 MB) into Jellyfin's data directory.
+
+## Community data
+
+Viewers vote on [DoesTheDogDie.com](https://www.doesthedogdie.com) whether a film or show contains a trigger. With an API
+key of your own (free for non-commercial use, on your profile page there) in the settings, the scan uses these votes:
+
+- A trigger counts as ruled out with at least 5 "no" votes and at most one "yes" for every 20 of them. It is then not
+  looked for, and a video is not scanned at all if this is true for all of your triggers.
+- Everything else is scanned as usual: titles that are not listed, have few votes, or contain a trigger.
+- The times that viewers report are rare and incomplete, so they do not replace the scan. In quick mode they get a closer
+  look, and the indicator still follows what the detector sees.
+- Votes on a show do not say which episode they are about, so one trigger anywhere means that all episodes are scanned.
+
+Link each trigger to a topic in the settings; the built-in ones already are. Films and shows need a TMDB or IMDb number in
+their metadata. Results are kept for up to 30 days and deleted on the next run after the key is removed. The key is stored
+in the plugin's settings file on your server.
+
+Powered by [DoesTheDogDie.com](https://www.doesthedogdie.com). This project is not affiliated with it.
 
 ## Tuning
 
