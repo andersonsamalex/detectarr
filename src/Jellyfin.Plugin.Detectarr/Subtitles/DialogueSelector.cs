@@ -32,9 +32,10 @@ public static class DialogueSelector
         }
 
         var source = streams
-            .Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsForced && normalise(s.Language) == viewerLanguage)
+            .Where(s => s.Type == MediaStreamType.Subtitle && (s.IsTextSubtitleStream || IsPgs(s)) && !s.IsForced && normalise(s.Language) == viewerLanguage)
             .Where(s => s.Path is null || !SubtitlePublisher.IsOurName(s.Path))
             .OrderBy(s => IsPartial(s.Title))
+            .ThenBy(IsPgs) // has to be traced, so text is better
             .ThenBy(s => s.IsHearingImpaired)
             .ThenByDescending(s => s.IsDefault)
             .ThenBy(s => s.Index)
@@ -43,6 +44,10 @@ public static class DialogueSelector
 
         bool IsForeign(string? language) => language is not null && language != viewerLanguage;
     }
+
+    /// <summary>Whether the subtitle consists of pictures, as on a Blu-ray.</summary>
+    public static bool IsPgs(MediaStream stream)
+        => string.Equals(stream.Codec, "PGSSUB", StringComparison.OrdinalIgnoreCase) || string.Equals(stream.Codec, "hdmv_pgs_subtitle", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Tracks for dubbed anime translate only signs and songs, and are rarely flagged as forced.</summary>
     private static bool IsPartial(string? title)

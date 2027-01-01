@@ -10,6 +10,9 @@ public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Run
 {
     /// <summary>Gets parts of the video, in seconds, that a quick scan must not skip.</summary>
     public IReadOnlyList<(double Start, double End)> PartsToCheck { get; init; } = [];
+
+    /// <summary>Gets the longest time, in seconds, that a quick scan leaves between two pictures.</summary>
+    public double CheckInterval { get; init; } = 4;
 }
 
 /// <summary>Every nth sample from Start up to, but not including, End, or up to the end of the video.</summary>
@@ -37,12 +40,6 @@ public sealed class VideoScanner
 {
     // Small, because memory use grows with it and speed does not.
     private const int MaxViewsPerBatch = 9;
-
-    /// <summary>The longest time between key frames, in seconds, that is taken on trust.</summary>
-    private const double LongestBlindSpot = 4;
-
-    /// <summary>How often longer times between key frames are sampled, in seconds.</summary>
-    private const double BlindSpotSampling = 2.5;
 
     /// <summary>A day, in seconds: reads to the end if the runtime is unknown.</summary>
     private const double LongestTail = 86400;
@@ -90,8 +87,8 @@ public sealed class VideoScanner
         seen.UnionWith(Enumerable.Range(last, scores[0].Length - last));
 
         // Some encoders place key frames far apart, and things can come and go between them.
-        var stride = Math.Max(1, (int)(BlindSpotSampling * request.SamplesPerSecond));
-        var gaps = keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > LongestBlindSpot * request.SamplesPerSecond).ToList();
+        var stride = Math.Max(1, (int)(request.CheckInterval * request.SamplesPerSecond));
+        var gaps = keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > stride).ToList();
         await foreach (var (part, from, to) in LookAtAllAsync(gaps, stride, ScanStage.Gaps).ConfigureAwait(false))
         {
             Replace(part, from, to);

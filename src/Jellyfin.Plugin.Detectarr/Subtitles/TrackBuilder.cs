@@ -44,13 +44,13 @@ public sealed class TrackBuilder(DialogueReader dialogueReader, ILocalizationMan
 
             if (choice.Source is null)
             {
-                logger.LogInformation("Detectarr: {Path} has no {Language} text subtitles to merge with the indicators", video.Path, viewerLanguage);
+                logger.LogInformation("Detectarr: {Path} has no {Language} subtitles that can be merged with the indicators", video.Path, viewerLanguage);
                 return null;
             }
 
             try
             {
-                var dialogue = await dialogueReader.ReadAsync(video, streams, choice.Source, cancellationToken).ConfigureAwait(false);
+                var dialogue = await dialogueReader.ReadAsync(video, streams, choice.Source, aspectRatio, cancellationToken).ConfigureAwait(false);
                 return AssWriter.AddIndicators(dialogue, triggers, settings.WarningSeconds);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

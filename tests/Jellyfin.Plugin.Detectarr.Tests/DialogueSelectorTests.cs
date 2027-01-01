@@ -60,8 +60,15 @@ public class DialogueSelectorTests
         forced.IsForced = true;
         var ours = Subtitle(2, codec: "ass");
         ours.Path = "/media/Film.Detectarr.eng.default.ass";
-        var choice = Choose("ja", forced, ours, Subtitle(3, codec: "PGSSUB"), Subtitle(4, "fre"));
+        var choice = Choose("ja", forced, ours, Subtitle(3, codec: "DVDSUB"), Subtitle(4, "fre"));
         Assert.True(choice.Needed);
         Assert.Null(choice.Source);
+    }
+
+    [Fact]
+    public void UsesPicturesOnlyWithoutText()
+    {
+        Assert.Equal(1, Choose("ja", Subtitle(1, codec: "PGSSUB")).Source!.Index);
+        Assert.Equal(2, Choose("ja", Subtitle(1, codec: "PGSSUB"), Subtitle(2)).Source!.Index);
     }
 }

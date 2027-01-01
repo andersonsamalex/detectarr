@@ -12,14 +12,14 @@ public static class SuspiciousParts
         var result = new List<SuspiciousPart>();
         for (var i = 0; i < scores.Count; i++)
         {
-            if (scores[i] < threshold * TriggerTimeline.ReleaseRatio)
+            if (scores[i] < TriggerTimeline.Release(threshold))
             {
                 continue;
             }
 
             var from = i;
             var isHit = false;
-            for (; i < scores.Count && scores[i] >= threshold * TriggerTimeline.ReleaseRatio; i++)
+            for (; i < scores.Count && scores[i] >= TriggerTimeline.Release(threshold); i++)
             {
                 isHit |= scores[i] >= threshold;
             }

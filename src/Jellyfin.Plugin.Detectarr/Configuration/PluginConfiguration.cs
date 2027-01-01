@@ -45,7 +45,7 @@ public sealed class TriggerDefinition
     public string LookAlikes { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the score (0-1) at which a frame counts as containing the trigger.</summary>
-    public double Threshold { get; set; } = 0.8;
+    public double Threshold { get; set; } = 0.3;
 
     /// <summary>Gets or sets the matching topic on DoesTheDogDie.com; 0 means none.</summary>
     public int TopicId { get; set; }
@@ -63,6 +63,12 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the longest off-screen gap that still counts as the same appearance.</summary>
     public double MergeGapSeconds { get; set; } = 10;
+
+    /// <summary>Gets or sets the longest time, in seconds, that a quick scan leaves between two pictures.</summary>
+    public double CheckInterval { get; set; } = 4;
+
+    /// <summary>Gets or sets the score that the more accurate model has to give.</summary>
+    public double ConfirmationThreshold { get; set; } = 0.2;
 
     /// <summary>Gets or sets a value indicating whether a more accurate model has to confirm what the first one found.</summary>
     public bool DoubleCheck { get; set; } = true;

@@ -6,9 +6,6 @@ namespace Jellyfin.Plugin.Detectarr.Vision;
 /// <summary>Scores images with a larger model, for the few that the fast one finds suspicious.</summary>
 public sealed class DoubleChecker : IDisposable
 {
-    /// <summary>The score from which a picture counts as confirmed. It is not comparable to scores of the fast model.</summary>
-    public const float Confirmed = 0.3f;
-
     private const int EmbeddingSize = 768;
 
     /// <summary>

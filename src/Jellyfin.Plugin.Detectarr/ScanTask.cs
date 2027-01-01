@@ -122,7 +122,7 @@ public sealed class ScanTask(
             var thoroughSource = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{ModelStore.Detector.Id}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
-            var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick";
+            var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick" + (settings.CheckInterval == 4 ? string.Empty : settings.CheckInterval.ToString(CultureInfo.InvariantCulture)); // without 4 for scans by earlier versions
             var runtime = TimeSpan.FromTicks(video.RunTimeTicks ?? 0).TotalSeconds;
 
             var scan = await cache.LoadAsync<CachedScan>(video.Id, cancellationToken).ConfigureAwait(false);
@@ -184,7 +184,7 @@ public sealed class ScanTask(
                     result = await scanner.ScanAsync(
                         scorer,
                         wanted,
-                        new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads) { PartsToCheck = parts },
+                        new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads) { PartsToCheck = parts, CheckInterval = settings.CheckInterval },
                         progress,
                         Report,
                         cancellationToken).ConfigureAwait(false);
@@ -323,7 +323,7 @@ public sealed class ScanTask(
                                 await cache.SaveAsync(video.Id, checks, CancellationToken.None).ConfigureAwait(false);
                             }
 
-                            if (score >= DoubleChecker.Confirmed)
+                            if (score >= settings.ConfirmationThreshold)
                             {
                                 confirmed.Add(part);
                                 break;
@@ -417,6 +417,8 @@ public sealed record ScanSettings(
     double WarningSeconds,
     double MergeGapSeconds,
     int MinimumHits,
+    double CheckInterval,
+    double ConfirmationThreshold,
     bool DoubleCheck,
     double SamplesPerSecond,
     ScanSpeed Speed,
@@ -438,6 +440,8 @@ public sealed record ScanSettings(
         Math.Clamp(configuration.WarningSeconds, 0, 600),
         Math.Clamp(configuration.MergeGapSeconds, 0, 600),
         Math.Clamp(configuration.MinimumHits, 1, 100),
+        Math.Clamp(configuration.CheckInterval, 1, 60),
+        Math.Clamp(configuration.ConfirmationThreshold, 0.01, 1),
         configuration.DoubleCheck,
         Math.Clamp(configuration.SamplesPerSecond, 0.2, 10),
         configuration.Speed,

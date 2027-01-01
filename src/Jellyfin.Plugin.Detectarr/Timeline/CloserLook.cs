@@ -3,8 +3,8 @@ namespace Jellyfin.Plugin.Detectarr.Timeline;
 /// <summary>Picks the parts of a video that single frames cannot settle.</summary>
 public static class CloserLook
 {
-    /// <summary>Scores from here on are worth a second look. Ordinary footage often reaches 0.3, but rarely this.</summary>
-    internal const float SuspicionLevel = 0.5f;
+    /// <summary>Scores from here on are worth a second look. Measured on films: about 20 pictures an hour reach this.</summary>
+    internal const float SuspicionLevel = 0.3f;
 
     /// <summary>A trigger that reaches this level twice in a row was there in between, or gone only briefly.</summary>
     internal const float CertaintyLevel = 0.8f;

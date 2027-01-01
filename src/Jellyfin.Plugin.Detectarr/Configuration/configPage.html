@@ -48,8 +48,16 @@
                     <input is="emby-input" type="number" id="MinimumHits" min="1" max="100" step="1" required label="Matching frames needed" />
                     <div class="fieldDescription">1 also catches very short flashes, but causes more false alarms.</div>
                 </div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="CheckInterval" min="1" max="60" step="0.5" required label="Look at a picture at least every (seconds)" />
+                    <div class="fieldDescription">For the quick speed. Higher is faster, but misses triggers that are on screen for less than this time. Videos often have more pictures that are quick to check, and those are always used.</div>
+                </div>
                 <label class="checkboxContainer checkboxContainer-withDescription"><input is="emby-checkbox" type="checkbox" id="DoubleCheck" /><span>Double-check warnings with a more accurate model</span></label>
                 <div class="fieldDescription checkboxFieldDescription">Removes most false alarms. Downloads another 550 MB once and takes up to a few minutes more per false alarm.</div>
+                <div class="inputContainer">
+                    <input is="emby-input" type="number" id="ConfirmationThreshold" min="0.01" max="1" step="0.01" required label="Threshold of the more accurate model" />
+                    <div class="fieldDescription">Raise it if there are false alarms, lower it if appearances are missed. Changes need no new scan.</div>
+                </div>
                 <div class="selectContainer">
                     <select is="emby-select" id="Speed" label="Speed">
                         <option value="Quick">Quick (key frames first, then a closer look where needed)</option>
@@ -82,7 +90,7 @@
             const pluginId = '6f1c1a52-0f0e-4a52-9d0b-6c7f0f4a7d31';
             const page = document.querySelector('#detectarrPage');
             const field = id => page.querySelector('#' + id);
-            const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'MinimumNoVotes', 'Threads'];
+            const numbers = ['CheckInterval', 'ConfirmationThreshold', 'WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'MinimumNoVotes', 'Threads'];
             const checks = ['MarkAsDefault', 'DoubleCheck'];
             const texts = ['SubtitleLanguage', 'Speed', 'Detail', 'Device', 'CommunityApiKey'];
 
@@ -217,7 +225,7 @@
 
             field('detectarrTest').addEventListener('click', connect);
             field('detectarrAdd').addEventListener('click', () =>
-                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.8, TopicId: 0 }));
+                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.3, TopicId: 0 }));
 
             field('detectarrForm').addEventListener('submit', event => {
                 event.preventDefault();

@@ -8,8 +8,11 @@ public sealed record TimelineOptions(double Threshold, double MergeGapSeconds, i
 /// <summary>Turns noisy per-sample scores into appearances.</summary>
 public static class TriggerTimeline
 {
-    /// <summary>Once a trigger is on screen, it stays "present" until its score drops below this share of the threshold.</summary>
-    internal const double ReleaseRatio = 0.6;
+    /// <summary>Ordinary footage often reaches 0.3, so an appearance must not last that long.</summary>
+    private const double LowestRelease = 0.48;
+
+    /// <summary>Once a trigger is on screen, it stays "present" until its score drops below this level.</summary>
+    internal static double Release(double threshold) => Math.Min(threshold, Math.Max(threshold * 0.6, LowestRelease));
 
     /// <param name="scores">Score of each sample; sample i was taken at i * interval.</param>
     /// <param name="interval">Seconds between samples.</param>
@@ -25,7 +28,7 @@ public static class TriggerTimeline
         for (var i = 0; i < scores.Count; i++)
         {
             var hit = scores[i] >= options.Threshold;
-            if (!hit && !(active && scores[i] >= options.Threshold * ReleaseRatio))
+            if (!hit && !(active && scores[i] >= Release(options.Threshold)))
             {
                 active = false;
                 continue;
