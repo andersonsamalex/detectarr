@@ -1,6 +1,4 @@
-<p align="center"><img src="images/logo.png" alt="Detectarr logo" width="60"></p>
-
-# Detectarr
+# <img src="images/logo.png" alt="Detectarr logo" width="24px"> Detectarr
 
 A Jellyfin plugin that warns you shortly before something you would rather not see appears on screen, such as spiders,
 snakes or needles. It looks for the things you choose in your videos and adds a subtitle track with a small countdown box
