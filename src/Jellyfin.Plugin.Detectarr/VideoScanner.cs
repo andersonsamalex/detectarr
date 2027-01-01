@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Threading.Channels;
 using Jellyfin.Plugin.Detectarr.Configuration;
 using Jellyfin.Plugin.Detectarr.Timeline;
@@ -7,8 +8,8 @@ namespace Jellyfin.Plugin.Detectarr;
 
 public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Runtime, double SamplesPerSecond, ScanSpeed Speed, DetailLevel Detail, int Threads);
 
-/// <summary>Every nth sample from Start up to, but not including, End.</summary>
-public sealed record SampleRange(int Start, int End, int Every);
+/// <summary>Every nth sample from Start up to, but not including, End, or up to the end of the video.</summary>
+public sealed record SampleRange(int Start, int? End, int Every);
 
 /// <summary>Scores of one video: one list per trigger, one value per sampled frame.</summary>
 public sealed record ScanResult(double AspectRatio, int SampleCount, float[][] Scores);
@@ -31,24 +32,29 @@ public sealed class VideoScanner
     /// <param name="scorer">The detector.</param>
     /// <param name="triggerCount">How many triggers the detector looks for.</param>
     /// <param name="request">What to scan and how.</param>
+    /// <param name="progress">Results of an earlier, interrupted scan; receives the results of this one.</param>
     /// <param name="onProgress">Receives the number of samples of the video that are done.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task<ScanResult> ScanAsync(
         ClipScorer scorer,
         int triggerCount,
         ScanRequest request,
+        ScanProgress progress,
         Action<int> onProgress,
         CancellationToken cancellationToken)
     {
+        var all = new SampleRange(0, null, 1);
         if (request.Speed == ScanSpeed.Thorough)
         {
-            return (await ScanRangeAsync(scorer, triggerCount, request, null, onProgress, cancellationToken).ConfigureAwait(false)).Result;
+            var pass = await ScanRangeAsync(scorer, triggerCount, request, all, FrameSkipping.None, progress, onProgress, cancellationToken).ConfigureAwait(false);
+            return new ScanResult(pass.AspectRatio, pass.SampleCount, pass.Scores);
         }
 
-        var (coarse, keyFrames) = await ScanRangeAsync(scorer, triggerCount, request, null, onProgress, cancellationToken, FrameSkipping.KeyFramesOnly).ConfigureAwait(false);
+        var coarse = await ScanRangeAsync(scorer, triggerCount, request, all, FrameSkipping.KeyFramesOnly, progress, onProgress, cancellationToken).ConfigureAwait(false);
+        var keyFrames = coarse.Changes;
         if (coarse.SampleCount == 0)
         {
-            return coarse;
+            return new ScanResult(coarse.AspectRatio, 0, coarse.Scores);
         }
 
         // The samples that were really looked at; the others repeat the one before.
@@ -59,7 +65,7 @@ public sealed class VideoScanner
         var end = (int)Math.Ceiling((request.Runtime > 0 ? request.Runtime : LongestTail) * request.SamplesPerSecond);
         var tail = end > last ? await LookAsync(last, end, 1).ConfigureAwait(false) : null;
         var scores = tail is null || tail.SampleCount == 0
-            ? coarse.Scores
+            ? coarse.Scores.Select(s => s.ToArray()).ToArray() // a copy: the original belongs to the progress
             : coarse.Scores.Zip(tail.Scores, (head, rest) => head[..last].Concat(rest).ToArray()).ToArray();
         seen.UnionWith(Enumerable.Range(last, scores[0].Length - last));
 
@@ -83,15 +89,12 @@ public sealed class VideoScanner
 
         async Task<ScanResult> LookAsync(int from, int to, int every)
         {
-            var (part, _) = await ScanRangeAsync(
-                scorer, triggerCount, request, new SampleRange(from, to, every), _ => { }, cancellationToken, every > 1 ? FrameSkipping.Unreferenced : FrameSkipping.None).ConfigureAwait(false);
-            return every == 1
-                ? part
-                : part with
-                {
-                    SampleCount = part.SampleCount * every,
-                    Scores = part.Scores.Select(s => s.SelectMany(score => Enumerable.Repeat(score, every)).ToArray()).ToArray()
-                };
+            var skipping = every > 1 ? FrameSkipping.Unreferenced : FrameSkipping.None;
+            var part = await ScanRangeAsync(scorer, triggerCount, request, new SampleRange(from, to, every), skipping, progress, _ => { }, cancellationToken).ConfigureAwait(false);
+            return new ScanResult(
+                part.AspectRatio,
+                part.SampleCount * every,
+                part.Scores.Select(s => s.SelectMany(score => Enumerable.Repeat(score, every)).ToArray()).ToArray());
         }
 
         void Replace(ScanResult part, int from, int to)
@@ -105,24 +108,36 @@ public sealed class VideoScanner
         }
     }
 
-    /// <summary>Scans all of the video or a range of samples. Also returns the samples at which the picture changed in any way.</summary>
-    private static async Task<(ScanResult Result, IReadOnlyList<int> Changes)> ScanRangeAsync(
+    /// <summary>Scans a range of samples, or what an interrupted scan left of it.</summary>
+    private static async Task<PassResult> ScanRangeAsync(
         ClipScorer scorer,
         int triggerCount,
         ScanRequest request,
-        SampleRange? range,
+        SampleRange range,
+        FrameSkipping skipping,
+        ScanProgress progress,
         Action<int> onProgress,
-        CancellationToken cancellationToken,
-        FrameSkipping skipping = FrameSkipping.None)
+        CancellationToken cancellationToken)
     {
+        var name = string.Create(CultureInfo.InvariantCulture, $"{range.Start}-{range.End}/{range.Every} {skipping}");
+        var earlier = progress.Find(name);
+        if (earlier?.IsComplete == true)
+        {
+            return earlier;
+        }
+
+        earlier = earlier?.CutToLastChange();
+        var done = earlier?.SampleCount ?? 0;
+        var remaining = range with { Start = range.Start + (done * range.Every) };
+
         // Decode ahead while the model is busy. The small bound keeps memory flat.
         var frames = Channel.CreateBounded<Frame>(16);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var decoding = Task.Run(() => DecodeAsync(frames.Writer, stop.Token), CancellationToken.None);
 
-        var scores = Enumerable.Range(0, triggerCount).Select(_ => new List<float>()).ToArray();
-        var changes = new List<int>();
-        var aspectRatio = 16 / 9d;
+        var scores = Enumerable.Range(0, triggerCount).Select(t => new List<float>(earlier?.Scores[t] ?? [])).ToArray();
+        var changes = new List<int>(earlier?.Changes ?? []);
+        var aspectRatio = done > 0 ? earlier!.AspectRatio : 16 / 9d;
         try
         {
             IReadOnlyList<(int X, int Y, int Stride)> layout = [];
@@ -134,7 +149,7 @@ public sealed class VideoScanner
             var batch = new List<(Frame Frame, int Samples)>();
             Frame? lastScored = null;
             Frame? previous = null;
-            var index = 0;
+            var index = done;
 
             await foreach (var frame in frames.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -167,6 +182,10 @@ public sealed class VideoScanner
                 if (batch.Count == framesPerBatch || size != (frame.Width, frame.Height))
                 {
                     Flush();
+                    if (progress.IsDue)
+                    {
+                        await progress.SetAsync(name, Snapshot(false)).ConfigureAwait(false);
+                    }
                 }
 
                 if (size != (frame.Width, frame.Height))
@@ -176,7 +195,7 @@ public sealed class VideoScanner
                     layout = FrameTiler.Layout(size.Width, size.Height, request.Detail);
                     framesPerBatch = Math.Max(1, MaxViewsPerBatch / layout.Count);
                     input = new float[framesPerBatch * layout.Count * FrameTiler.ViewLength];
-                    if (lastScored is null)
+                    if (index == 1)
                     {
                         aspectRatio = size.Width / (double)size.Height;
                     }
@@ -213,20 +232,29 @@ public sealed class VideoScanner
                 onProgress(scores[0].Count);
             }
         }
+        catch
+        {
+            await progress.SetAsync(name, Snapshot(false)).ConfigureAwait(false);
+            throw;
+        }
         finally
         {
             await stop.CancelAsync().ConfigureAwait(false);
             await decoding.ConfigureAwait(false);
         }
 
-        return (new ScanResult(aspectRatio, scores[0].Count, scores.Select(s => s.ToArray()).ToArray()), changes);
+        var result = Snapshot(true);
+        await progress.SetAsync(name, result).ConfigureAwait(false);
+        return result;
+
+        PassResult Snapshot(bool isComplete) => new(isComplete, aspectRatio, scores.Select(s => s.ToArray()).ToArray(), changes.ToArray());
 
         async Task DecodeAsync(ChannelWriter<Frame> writer, CancellationToken token)
         {
             Exception? failure = null;
             try
             {
-                await foreach (var frame in FrameReader.ReadAsync(request, range, skipping, token).ConfigureAwait(false))
+                await foreach (var frame in FrameReader.ReadAsync(request, remaining, skipping, token).ConfigureAwait(false))
                 {
                     await writer.WriteAsync(frame, token).ConfigureAwait(false);
                 }

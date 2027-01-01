@@ -1,3 +1,7 @@
+## 0.4.0.0
+
+- A scan that is stopped in the middle of a video continues from there the next time, so it can run in a nightly time window. A crash costs about a minute of work.
+
 ## 0.3.0.0
 
 - Scanning takes 3 to 4 times less processor time. The new default speed "Quick" checks the key frames first and decodes everything else only where something may have come or gone. "Thorough" scans the whole video as before.

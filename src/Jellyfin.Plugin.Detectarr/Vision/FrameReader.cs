@@ -22,12 +22,12 @@ public static class FrameReader
 {
     /// <summary>Yields the samples of the video or range in order.</summary>
     /// <param name="request">What to read and how.</param>
-    /// <param name="range">The samples to read, or null for all.</param>
+    /// <param name="range">The samples to read.</param>
     /// <param name="skipping">Which frames need not be decoded.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public static async IAsyncEnumerable<Frame> ReadAsync(
         ScanRequest request,
-        SampleRange? range,
+        SampleRange range,
         FrameSkipping skipping,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ public static class FrameReader
         // start_time=0 keeps sample times aligned when the video stream starts late.
         var filter = string.Create(
             CultureInfo.InvariantCulture,
-            $"fps={request.SamplesPerSecond / (range?.Every ?? 1)}:start_time=0:round=up,scale=w='if(gte(dar,1),2*trunc({shortSide}*dar/2),{shortSide})':h='if(gte(dar,1),{shortSide},2*trunc({shortSide}/dar/2))':flags=bicubic,setsar=1,format=rgb24");
+            $"fps={request.SamplesPerSecond / range.Every}:start_time=0:round=up,scale=w='if(gte(dar,1),2*trunc({shortSide}*dar/2),{shortSide})':h='if(gte(dar,1),{shortSide},2*trunc({shortSide}/dar/2))':flags=bicubic,setsar=1,format=rgb24");
 
         var info = new ProcessStartInfo(request.FfmpegPath)
         {
@@ -48,9 +48,14 @@ public static class FrameReader
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        string[] section = range is { } r
-            ? ["-ss", Seconds(r.Start), "-t", Seconds(r.End - r.Start)]
-            : [];
+        string[] start = range.Start == 0
+            ? []
+            : skipping == FrameSkipping.KeyFramesOnly
+
+                // Start with the key frame that is on screen at that time, not with the one after it.
+                ? ["-noaccurate_seek", "-ss", Seconds(range.Start)]
+                : ["-ss", Seconds(range.Start)];
+        string[] length = range.End is { } end ? ["-t", Seconds(end - range.Start)] : [];
         string[] skipped = skipping switch
         {
             FrameSkipping.KeyFramesOnly => ["-skip_frame", "nokey"],
@@ -60,7 +65,7 @@ public static class FrameReader
         string[] arguments =
         [
             "-v", "error", "-nostdin", "-filter_threads", "1", "-threads", request.Threads.ToString(CultureInfo.InvariantCulture),
-            .. skipped, .. section,
+            .. skipped, .. start, .. length,
             "-i", "file:" + request.VideoPath,
             "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", filter,
             "-c:v", "ppm", "-f", "image2pipe", "-"

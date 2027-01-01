@@ -89,14 +89,34 @@ public sealed class ScanTask(
             if (settings.Triggers.Any(t => scan?.Scores.ContainsKey(t.Prompts.Key) != true))
             {
                 scorer ??= await CreateScorerAsync(settings, cancellationToken).ConfigureAwait(false);
-                logger.LogInformation("Scanning {Path}", video.Path);
+
+                // Progress is only valid for the same triggers in the same order.
+                var progressSource = source + "|" + string.Join('|', settings.Triggers.Select(t => t.Prompts.Key));
+                var earlier = await cache.LoadAsync<CachedProgress>(video.Id, cancellationToken).ConfigureAwait(false);
+                var isResumed = earlier?.Source == progressSource;
+                var progress = new ScanProgress(
+                    isResumed ? earlier!.Passes : [],
+                    passes => cache.SaveAsync(video.Id, new CachedProgress(progressSource, passes), CancellationToken.None));
+
+                logger.LogInformation(isResumed ? "Scanning {Path}, continuing where it was interrupted" : "Scanning {Path}", video.Path);
                 var expected = Math.Max(1, runtime * settings.SamplesPerSecond);
-                var result = await scanner.ScanAsync(
-                    scorer,
-                    settings.Triggers.Count,
-                    new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads),
-                    done => onProgress(Math.Min(1, done / expected)),
-                    cancellationToken).ConfigureAwait(false);
+                ScanResult result;
+                try
+                {
+                    result = await scanner.ScanAsync(
+                        scorer,
+                        settings.Triggers.Count,
+                        new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads),
+                        progress,
+                        done => onProgress(Math.Min(1, done / expected)),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    await progress.SaveAsync().ConfigureAwait(false);
+                    throw;
+                }
+
                 if (result.SampleCount == 0)
                 {
                     throw new InvalidDataException("No frames could be decoded.");
@@ -121,6 +141,7 @@ public sealed class ScanTask(
 
                 scan = new CachedScan(source, settings.SamplesPerSecond, result.AspectRatio, scores);
                 await cache.SaveAsync(video.Id, scan, cancellationToken).ConfigureAwait(false);
+                cache.Delete<CachedProgress>(video.Id);
             }
 
             var tracks = scan is null

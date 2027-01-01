@@ -60,7 +60,8 @@ Changing descriptions, look-alikes, frame rate, speed or detail does scan again.
 - Tracks are saved as `<video>.Detectarr.*.ass` next to the video, or in Jellyfin's metadata folder if the
   library is read-only or set not to store subtitles with media. Uninstalling the plugin does not delete them.
 - Scanning is heavy work for the processor and does not use a graphics card. Allow 1 GB of free memory. Processors without
-  AVX2 (Intel before 2013) are several times slower. A scan can be stopped at any time; finished videos are kept.
+  AVX2 (Intel before 2013) are several times slower. A scan can be stopped at any time and continues
+  from there on the next run. To scan only at night, give the daily schedule of the task a time limit.
 - Disc images and disc folders are skipped.
 
 ## How it works

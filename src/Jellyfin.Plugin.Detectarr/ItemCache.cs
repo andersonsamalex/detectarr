@@ -39,6 +39,16 @@ public sealed class ItemCache(IApplicationPaths paths)
         File.Move(path + ".partial", path, true);
     }
 
+    public void Delete<T>(Guid itemId)
+        where T : class
+    {
+        var path = GetPath<T>(itemId);
+        if (File.Exists(path)) // File.Delete fails if the folder does not exist
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>Deletes results of items that are no longer in the library.</summary>
     public void Prune(ILibraryManager libraryManager)
     {
