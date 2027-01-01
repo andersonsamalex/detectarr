@@ -30,6 +30,9 @@ public sealed class ScanTask(
     IHttpClientFactory httpClientFactory,
     ILogger<ScanTask> logger) : IScheduledTask
 {
+    /// <summary>How many pictures of a suspicious part the more accurate model looks at before giving it up.</summary>
+    private const int SamplesPerCheck = 3;
+
     public string Name => "Scan videos for triggers";
 
     public string Key => "DetectarrScan";
@@ -69,6 +72,9 @@ public sealed class ScanTask(
         }
 
         ClipScorer? scorer = null;
+        DoubleChecker? checker = null;
+        var device = settings.Device;
+        var canCheck = settings.DoubleCheck;
         var scanned = 0;
         var failed = 0;
         var ruledOut = 0;
@@ -100,6 +106,7 @@ public sealed class ScanTask(
         finally
         {
             scorer?.Dispose();
+            checker?.Dispose();
         }
 
         logger.LogInformation(
@@ -114,7 +121,7 @@ public sealed class ScanTask(
             var file = new FileInfo(video.Path);
             var thoroughSource = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{ModelStore.ModelId}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
+                $"{ModelStore.Detector.Id}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
             var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick";
             var runtime = TimeSpan.FromTicks(video.RunTimeTicks ?? 0).TotalSeconds;
 
@@ -140,7 +147,10 @@ public sealed class ScanTask(
             var isScanned = false;
             if (triggers.Any(t => scan?.Scores.ContainsKey(t.Prompts.Key) != true))
             {
-                scorer ??= await CreateScorerAsync(settings, cancellationToken).ConfigureAwait(false);
+                checker?.Dispose(); // Small servers do not have the memory for both models at once.
+                checker = null;
+                scorer ??= await CreateScorerAsync(settings, device, cancellationToken).ConfigureAwait(false);
+                device = scorer.IsOnGraphicsCard ? device : ComputeDevice.Cpu; // No need to test the graphics card again.
 
                 // Progress is only valid for the same triggers in the same order.
                 var progressSource = source + "|" + string.Join('|', triggers.Select(t => t.Prompts.Key));
@@ -236,20 +246,98 @@ public sealed class ScanTask(
             }
 
             var appearances = scan is null ? [] : FindAppearances(scan, triggers, settings, runtime);
-            if (isScanned)
+            var suspected = appearances.Sum(a => a.Count);
+            var isChecked = false;
+            if (suspected > 0 && canCheck)
+            {
+                appearances = await CheckAsync(scan!, appearances).ConfigureAwait(false);
+            }
+
+            if (isScanned || isChecked)
             {
                 logger.LogInformation(
-                    "Detectarr: {Position} Finished {File} in {Minutes:F1} min, warnings: {Count}",
+                    "Detectarr: {Position} Finished {File} in {Minutes:F1} min, warnings: {Count}, false alarms removed: {Removed}",
                     position,
                     Path.GetFileName(video.Path),
                     clock.Elapsed.TotalMinutes,
-                    appearances.Sum(a => a.Count));
+                    appearances.Sum(a => a.Count),
+                    Math.Max(0, suspected - appearances.Sum(a => a.Count)));
             }
 
             var tracks = scan is null
                 ? [] // nothing to look for
                 : await trackBuilder.BuildAsync(video, appearances, scan.AspectRatio, settings, cancellationToken).ConfigureAwait(false);
             await publisher.PublishAsync(video, tracks, cancellationToken).ConfigureAwait(false);
+
+            // Keeps only what the more accurate model confirms.
+            async Task<List<IReadOnlyList<Appearance>>> CheckAsync(CachedScan found, List<IReadOnlyList<Appearance>> suspicions)
+            {
+                var checkSource = found.Source + "|" + ModelStore.Checker.Id;
+                var checks = await cache.LoadAsync<CachedChecks>(video.Id, cancellationToken).ConfigureAwait(false);
+                if (checks?.Source != checkSource)
+                {
+                    checks = new CachedChecks(checkSource, []);
+                }
+
+                var interval = 1 / found.SamplesPerSecond;
+                var request = new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, found.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads);
+                var result = new List<IReadOnlyList<Appearance>>();
+                for (var t = 0; t < triggers.Count; t++)
+                {
+                    var (key, threshold) = (triggers[t].Prompts.Key, triggers[t].Threshold);
+                    var scores = found.Scores[key];
+                    if (!checks.Scores.TryGetValue(key, out var known))
+                    {
+                        checks.Scores[key] = known = [];
+                    }
+
+                    var confirmed = new List<SuspiciousPart>();
+                    foreach (var part in SuspiciousParts.Find(scores, interval, suspicions[t], threshold))
+                    {
+                        // The best pictures first, so that a real appearance is usually settled by the first one.
+                        foreach (var sample in SuspiciousParts.PickSamples(scores, interval, part, threshold, SamplesPerCheck))
+                        {
+                            if (!known.TryGetValue(sample, out var score))
+                            {
+                                if (!isChecked)
+                                {
+                                    isChecked = true;
+                                    logger.LogInformation("Detectarr: {Position} Double-checking {File}", position, Path.GetFileName(video.Path));
+                                    if (scorer is { IsOnGraphicsCard: false })
+                                    {
+                                        scorer.Dispose();
+                                        scorer = null;
+                                    }
+
+                                    checker ??= await CreateCheckerAsync(settings, cancellationToken).ConfigureAwait(false);
+                                    if (checker is null)
+                                    {
+                                        canCheck = false;
+                                        return suspicions;
+                                    }
+                                }
+
+                                var (views, count) = await VideoScanner.ReadViewsAsync(request, sample, cancellationToken).ConfigureAwait(false);
+                                score = count == 0 ? 1 : checker!.Score(key, views, count); // Rather warn than stay silent about a damaged part.
+                                known[sample] = MathF.Round(score, 3);
+                                await cache.SaveAsync(video.Id, checks, CancellationToken.None).ConfigureAwait(false);
+                            }
+
+                            if (score >= DoubleChecker.Confirmed)
+                            {
+                                confirmed.Add(part);
+                                break;
+                            }
+                        }
+                    }
+
+                    // One confirmed picture is enough.
+                    var duration = runtime > 0 ? runtime : scores.Length * interval;
+                    result.Add(TriggerTimeline.Build(SuspiciousParts.Keep(scores, confirmed), interval, duration, new TimelineOptions(threshold, settings.MergeGapSeconds, 1)));
+                }
+
+                return result;
+            }
         }
     }
 
@@ -267,17 +355,12 @@ public sealed class ScanTask(
             .ToList();
     }
 
-    private async Task<ClipScorer> CreateScorerAsync(ScanSettings settings, CancellationToken cancellationToken)
+    private async Task<ClipScorer> CreateScorerAsync(ScanSettings settings, ComputeDevice device, CancellationToken cancellationToken)
     {
         try
         {
-            var files = await modelStore.GetAsync(cancellationToken).ConfigureAwait(false);
-            var host = new ModelHost(
-                settings.Device,
-                settings.Threads,
-                Path.Combine(Path.GetDirectoryName(mediaEncoder.EncoderPath) ?? string.Empty, "lib"),
-                Path.Combine(modelStore.Folder, "testing-graphics-card"));
-            return new ClipScorer(files, settings.Triggers.Select(t => t.Prompts).ToList(), host, logger);
+            var files = await modelStore.GetAsync(ModelStore.Detector, cancellationToken).ConfigureAwait(false);
+            return new ClipScorer(files, settings.Triggers.Select(t => t.Prompts).ToList(), CreateHost(settings, device), logger);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -285,6 +368,27 @@ public sealed class ScanTask(
             throw new ModelUnavailableException("The detection model could not be loaded.", ex);
         }
     }
+
+    /// <summary>Returns null if the model is not available. Warnings with false alarms are better than none.</summary>
+    private async Task<DoubleChecker?> CreateCheckerAsync(ScanSettings settings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var files = await modelStore.GetAsync(ModelStore.Checker, cancellationToken).ConfigureAwait(false);
+            return new DoubleChecker(files, settings.Triggers.Select(t => t.Prompts).ToList(), CreateHost(settings, ComputeDevice.Cpu), logger);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Detectarr: Cannot double-check, because the more accurate model could not be loaded. The next run tries again");
+            return null;
+        }
+    }
+
+    private ModelHost CreateHost(ScanSettings settings, ComputeDevice device) => new(
+        device,
+        settings.Threads,
+        Path.Combine(Path.GetDirectoryName(mediaEncoder.EncoderPath) ?? string.Empty, "lib"),
+        Path.Combine(modelStore.Folder, "testing-graphics-card"));
 
     private List<Video> GetVideos(ScanSettings settings)
         => libraryManager.GetItemList(new InternalItemsQuery
@@ -313,6 +417,7 @@ public sealed record ScanSettings(
     double WarningSeconds,
     double MergeGapSeconds,
     int MinimumHits,
+    bool DoubleCheck,
     double SamplesPerSecond,
     ScanSpeed Speed,
     DetailLevel Detail,
@@ -333,6 +438,7 @@ public sealed record ScanSettings(
         Math.Clamp(configuration.WarningSeconds, 0, 600),
         Math.Clamp(configuration.MergeGapSeconds, 0, 600),
         Math.Clamp(configuration.MinimumHits, 1, 100),
+        configuration.DoubleCheck,
         Math.Clamp(configuration.SamplesPerSecond, 0.2, 10),
         configuration.Speed,
         configuration.Detail,

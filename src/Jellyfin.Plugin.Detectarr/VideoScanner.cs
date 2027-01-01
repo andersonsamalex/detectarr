@@ -143,6 +143,24 @@ public sealed class VideoScanner
         }
     }
 
+    /// <summary>Returns the normalised views of one sample, or nothing if it cannot be decoded.</summary>
+    public static async Task<(float[] Views, int Count)> ReadViewsAsync(ScanRequest request, int sample, CancellationToken cancellationToken)
+    {
+        await foreach (var frame in FrameReader.ReadAsync(request, new SampleRange(sample, sample + 1, 1), FrameSkipping.None, cancellationToken).ConfigureAwait(false))
+        {
+            var layout = FrameTiler.Layout(frame.Width, frame.Height, request.Detail);
+            var views = new float[layout.Count * FrameTiler.ViewLength];
+            for (var i = 0; i < layout.Count; i++)
+            {
+                FrameTiler.Extract(frame.Rgb, frame.Width, layout[i], views.AsSpan(i * FrameTiler.ViewLength, FrameTiler.ViewLength));
+            }
+
+            return (views, layout.Count);
+        }
+
+        return ([], 0);
+    }
+
     /// <summary>Scans a range of samples, or what an interrupted scan left of it.</summary>
     private static async Task<PassResult> ScanRangeAsync(
         ClipScorer scorer,

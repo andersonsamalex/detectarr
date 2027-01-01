@@ -7,6 +7,9 @@ namespace Jellyfin.Plugin.Detectarr;
 /// <summary>Everything the slow part of a scan produced, so that changed thresholds or timings need no rescan.</summary>
 public sealed record CachedScan(string Source, double SamplesPerSecond, double AspectRatio, Dictionary<string, float[]> Scores);
 
+/// <summary>Scores of the more accurate model: one dictionary per trigger, from sample to score.</summary>
+public sealed record CachedChecks(string Source, Dictionary<string, Dictionary<int, float>> Scores);
+
 /// <summary>Stores results on disk, one file per library item and type of result.</summary>
 public sealed class ItemCache(IApplicationPaths paths)
 {

@@ -64,6 +64,9 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the longest off-screen gap that still counts as the same appearance.</summary>
     public double MergeGapSeconds { get; set; } = 10;
 
+    /// <summary>Gets or sets a value indicating whether a more accurate model has to confirm what the first one found.</summary>
+    public bool DoubleCheck { get; set; } = true;
+
     /// <summary>Gets or sets how many sampled frames must match before an appearance is believed.</summary>
     public int MinimumHits { get; set; } = 2;
 
