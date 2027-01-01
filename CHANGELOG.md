@@ -1,3 +1,10 @@
+## 0.5.0.0
+
+- Can run the detection on a graphics card through WebGPU (Vulkan, Direct3D 12 or Metal). By default it is tested at the start of a scan and only used if its results are right and it is faster than the processor. This is new and has not been tried on many cards yet; set Hardware to "Processor only" if it causes trouble.
+- New installations start without triggers. Choose a topic from DoesTheDogDie.com and the descriptions are filled in. Triggers that you have saved stay as they are. If you never saved the settings, add your triggers again.
+- A button tests the connection to DoesTheDogDie.com and shows the error code if it fails.
+- A logo and a guide.
+
 ## 0.4.1.0
 
 - The log shows the progress within a video once a minute, its position in the library, which videos were skipped or finished, and how many warnings they got.

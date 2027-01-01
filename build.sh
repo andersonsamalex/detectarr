@@ -11,10 +11,13 @@ mkdir -p "$out"
 dotnet build src/Jellyfin.Plugin.Detectarr -c Release --nologo -v quiet
 bin=src/Jellyfin.Plugin.Detectarr/bin/Release/net10.0
 cp "$bin"/{Jellyfin.Plugin.Detectarr,Microsoft.ML.OnnxRuntime,System.Numerics.Tensors}.dll "$out"
-for native in linux-x64/native/libonnxruntime.so linux-arm64/native/libonnxruntime.so \
-              win-x64/native/onnxruntime.dll win-arm64/native/onnxruntime.dll osx-arm64/native/libonnxruntime.dylib; do
+for native in linux-x64/native/libonnxruntime{,_providers_webgpu}.so linux-arm64/native/libonnxruntime.so \
+              win-{x64,arm64}/native/{onnxruntime,onnxruntime_providers_webgpu,dxcompiler,dxil}.dll \
+              osx-arm64/native/libonnxruntime{,_providers_webgpu}.dylib; do
     install -D -m 644 "$bin/runtimes/$native" "$out/runtimes/$native"
 done
+
+cp images/plugin.png "$out"
 
 if grep -rqa 'events\.data\.microsoft' "$out"; then
     echo "This ONNX Runtime version sends telemetry; use another one." >&2
@@ -25,6 +28,7 @@ fi
 cat > "$out/meta.json" <<JSON
 {
   "category": "Subtitles",
+  "imagePath": "plugin.png",
   "description": "Finds triggers in videos and adds a forced countdown subtitle track.",
   "guid": "6f1c1a52-0f0e-4a52-9d0b-6c7f0f4a7d31",
   "name": "Detectarr",

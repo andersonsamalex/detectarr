@@ -17,9 +17,11 @@ public sealed class ModelStore(IApplicationPaths paths, IHttpClientFactory httpC
     private const string VisualHash = "78e896b2c7301d01eda84e280d7c7297299aa6f8bacc0f5f8fe5bd60d42d8aae";
     private const string TextualHash = "55c85d8cbb096023781c1d13c557eb95d26034c111bd001b7360fdb7399eec68";
 
+    public string Folder => Path.Combine(paths.DataPath, "detectarr", "models");
+
     public async Task<ModelFiles> GetAsync(CancellationToken cancellationToken)
     {
-        var folder = Path.Combine(paths.DataPath, "detectarr", "models", ModelId);
+        var folder = Path.Combine(Folder, ModelId);
         Directory.CreateDirectory(folder);
         return new ModelFiles(
             await EnsureAsync(folder, "visual.onnx", VisualHash, cancellationToken).ConfigureAwait(false),

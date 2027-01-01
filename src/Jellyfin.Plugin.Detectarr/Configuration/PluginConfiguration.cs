@@ -11,6 +11,17 @@ public enum ScanSpeed
     Thorough
 }
 
+public enum ComputeDevice
+{
+    /// <summary>The graphics card if it works and is faster, otherwise the processor.</summary>
+    Automatic,
+
+    /// <summary>The graphics card whenever it works, even if it is slower.</summary>
+    Gpu,
+
+    Cpu
+}
+
 public enum DetailLevel
 {
     /// <summary>Overlapping full-height squares across the frame.</summary>
@@ -22,8 +33,6 @@ public enum DetailLevel
 
 public sealed class TriggerDefinition
 {
-    private int? _topicId;
-
     /// <summary>Gets or sets the name, which is only shown on the settings page.</summary>
     public string Name { get; set; } = string.Empty;
 
@@ -38,39 +47,13 @@ public sealed class TriggerDefinition
     /// <summary>Gets or sets the score (0-1) at which a frame counts as containing the trigger.</summary>
     public double Threshold { get; set; } = 0.8;
 
-    /// <summary>Gets or sets the matching topic on DoesTheDogDie.com; 0 means none. Triggers saved before this setting existed get it by name.</summary>
-    public int TopicId
-    {
-        get => _topicId ?? Name switch { "Spider" => 165, "Snake" => 214, "Needle" => 190, _ => 0 };
-        set => _topicId = value;
-    }
+    /// <summary>Gets or sets the matching topic on DoesTheDogDie.com; 0 means none.</summary>
+    public int TopicId { get; set; }
 }
 
 public sealed class PluginConfiguration : BasePluginConfiguration
 {
-    // Arrays, not lists: XmlSerializer appends to a pre-populated list, which would
-    // bring the default triggers back on every load.
-    public TriggerDefinition[] Triggers { get; set; } =
-    [
-        new()
-        {
-            Name = "Spider",
-            Prompts = "a photo of a spider\na close-up of a spider\na tarantula\na spider on a web",
-            LookAlikes = "a crab\na tick\nan empty spider web"
-        },
-        new()
-        {
-            Name = "Snake",
-            Prompts = "a photo of a snake\na close-up of a snake\na snake on the ground",
-            LookAlikes = "a lizard\na worm\na rope"
-        },
-        new()
-        {
-            Name = "Needle",
-            Prompts = "a photo of a syringe\na hypodermic needle\nan injection with a needle",
-            LookAlikes = "a pen\na nail\na stethoscope\na lock\na crossword puzzle"
-        }
-    ];
+    public TriggerDefinition[] Triggers { get; set; } = [];
 
     /// <summary>Gets or sets the ids of the libraries to scan. Empty means all.</summary>
     public string[] LibraryIds { get; set; } = [];
@@ -101,6 +84,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets how many "no" votes it takes to trust that a trigger does not occur.</summary>
     public int MinimumNoVotes { get; set; } = 5;
+
+    public ComputeDevice Device { get; set; } = ComputeDevice.Automatic;
 
     /// <summary>Gets or sets the CPU threads used for detection. 0 means half of the cores.</summary>
     public int Threads { get; set; }

@@ -29,6 +29,7 @@ entry = {
     "timestamp": meta["timestamp"],
 }
 manifest = {key: meta[key] for key in ("guid", "name", "description", "overview", "owner", "category")}
+manifest["imageUrl"] = "https://raw.githubusercontent.com/andersonsamalex/detectarr/main/images/plugin.png"
 manifest["versions"] = [entry] + [v for v in versions if v["version"] != version]
 (root / "dist/manifest.json").write_text(json.dumps([manifest], indent=2) + "\n")
 (root / "dist/notes.md").write_text(entry["changelog"] + "\n")

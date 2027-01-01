@@ -71,16 +71,27 @@ public class CommunityTests
     {
         var client = new CommunityClient(new HttpClient(new FakeApi()), "wrong", TimeSpan.Zero);
         var ex = await Assert.ThrowsAsync<CommunityRefusedException>(() => client.GetTopicsAsync(default));
+        Assert.Equal("error 401 (invalid_api_key): the key was not accepted", ex.Message);
         Assert.DoesNotContain("wrong", ex.ToString(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("spiders", "a photo of a spider|a close-up of a spider")]
+    [InlineData("alligators or crocodiles", "a photo of an alligator|a close-up of an alligator|a photo of a crocodile|a close-up of a crocodile")]
+    [InlineData("rats or mice", "a photo of a rat|a close-up of a rat|a photo of a mouse|a close-up of a mouse")]
+    [InlineData("cockroaches", "a photo of a cockroach|a close-up of a cockroach")]
+    [InlineData("blood or gore", "a photo of blood|a close-up of blood|a photo of gore|a close-up of gore")]
+    [InlineData("needles/syringes", "a photo of a needle|a close-up of a needle|a photo of a syringe|a close-up of a syringe")]
+    [InlineData("", "")]
+    public void DescribesTopics(string minimalName, string expected)
+        => Assert.Equal(expected.Replace('|', '\n'), TopicDescriptions.Describe(minimalName));
+
     [Fact]
-    public void BuiltInTriggersAreLinkedUnlessChanged()
-    {
-        Assert.All(new PluginConfiguration().Triggers, t => Assert.NotEqual(0, t.TopicId));
-        Assert.Equal(0, new TriggerDefinition { Name = "Spider", TopicId = 0 }.TopicId);
-        Assert.Equal(0, new TriggerDefinition { Name = "Clown" }.TopicId);
-    }
+    public void SuggestsNothingForTopicsThatCannotBeSeen()
+        => Assert.Empty(TopicDescriptions.Suggest(new Topic(366, "there's screaming", "screaming")).Descriptions);
+
+    [Fact]
+    public void StartsWithoutTriggers() => Assert.Empty(new PluginConfiguration().Triggers);
 
     private static CommunityData Data(params Votes[] votes)
         => new(DateTime.UtcNow, 1, votes.Length == 0 ? [] : new() { [Topic] = votes }, []);
@@ -98,7 +109,7 @@ public class CommunityTests
         {
             if (request.Headers.GetValues("X-API-KEY").Single() != "secret")
             {
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":"invalid_api_key"}""") });
             }
 
             var path = request.RequestUri!.PathAndQuery["/api/v3/".Length..];

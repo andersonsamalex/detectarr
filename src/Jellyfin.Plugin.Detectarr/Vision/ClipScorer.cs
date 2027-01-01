@@ -1,4 +1,5 @@
 using System.Numerics.Tensors;
+using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
 
 namespace Jellyfin.Plugin.Detectarr.Vision;
@@ -23,15 +24,14 @@ public sealed class ClipScorer : IDisposable
         "a photo of an object on a table", "a photo of a tool", "a dark scene", "a blank screen", "text on a screen"
     ];
 
-    private readonly InferenceSession _visual;
+    private readonly VisualModel _visual;
     private readonly List<(float[][] Triggers, float[][] Others)> _triggers;
 
-    public ClipScorer(ModelFiles files, IReadOnlyList<TriggerPrompts> triggers, int threads)
+    public ClipScorer(ModelFiles files, IReadOnlyList<TriggerPrompts> triggers, ModelHost host, ILogger logger)
     {
         NativeRuntime.Register();
-        using var options = new SessionOptions { IntraOpNumThreads = threads, EnableCpuMemArena = false };
-
         // The text half is only needed once, so it does not stay in memory.
+        using (var options = new SessionOptions { IntraOpNumThreads = host.Threads, EnableCpuMemArena = false })
         using (var textual = new InferenceSession(files.Textual, options))
         {
             var tokenizer = new ClipTokenizer();
@@ -43,12 +43,12 @@ public sealed class ClipScorer : IDisposable
             float[] Embed(string text) => Run(textual, tokenizer.Encode(text), [1, ClipTokenizer.ContextLength])[0];
         }
 
-        _visual = new InferenceSession(files.Visual, options);
+        _visual = new VisualModel(files.Visual, host, logger);
     }
 
     /// <summary>Returns the score (0-1) of every trigger for every view, as [view][trigger].</summary>
     public float[][] Score(float[] views, int count)
-        => Run(_visual, views, [count, 3, FrameTiler.ViewSize, FrameTiler.ViewSize])
+        => _visual.Embed(views, count)
             .Select(image => _triggers.Select(t => Score(image, t.Triggers, t.Others)).ToArray())
             .ToArray();
 
@@ -62,7 +62,7 @@ public sealed class ClipScorer : IDisposable
         return TensorPrimitives.Sum<float>(logits.AsSpan(0, triggers.Length));
     }
 
-    private static float[][] Run<T>(InferenceSession session, T[] input, long[] shape)
+    internal static float[][] Run<T>(InferenceSession session, T[] input, long[] shape)
         where T : unmanaged
     {
         var length = (int)shape.Aggregate(1L, (a, b) => a * b);
@@ -74,7 +74,13 @@ public sealed class ClipScorer : IDisposable
         for (var i = 0; i < embeddings.Length; i++)
         {
             var embedding = output.Slice(i * EmbeddingSize, EmbeddingSize).ToArray();
-            TensorPrimitives.Divide(embedding, TensorPrimitives.Norm<float>(embedding), embedding);
+            var norm = TensorPrimitives.Norm<float>(embedding);
+            if (!float.IsFinite(norm) || norm == 0)
+            {
+                throw new InvalidDataException("The model returned invalid numbers.");
+            }
+
+            TensorPrimitives.Divide(embedding, norm, embedding);
             embeddings[i] = embedding;
         }
 

@@ -63,6 +63,11 @@ public sealed class ScanTask(
             videos.Count,
             settings.Triggers.Count,
             community is null ? "without" : "with");
+        if (settings.Triggers.Count == 0)
+        {
+            logger.LogWarning("Detectarr: There are no triggers to look for. Add some in the settings of the plugin");
+        }
+
         ClipScorer? scorer = null;
         var scanned = 0;
         var failed = 0;
@@ -267,7 +272,12 @@ public sealed class ScanTask(
         try
         {
             var files = await modelStore.GetAsync(cancellationToken).ConfigureAwait(false);
-            return new ClipScorer(files, settings.Triggers.Select(t => t.Prompts).ToList(), settings.Threads);
+            var host = new ModelHost(
+                settings.Device,
+                settings.Threads,
+                Path.Combine(Path.GetDirectoryName(mediaEncoder.EncoderPath) ?? string.Empty, "lib"),
+                Path.Combine(modelStore.Folder, "testing-graphics-card"));
+            return new ClipScorer(files, settings.Triggers.Select(t => t.Prompts).ToList(), host, logger);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -310,6 +320,7 @@ public sealed record ScanSettings(
     bool MarkAsDefault,
     string CommunityApiKey,
     int MinimumNoVotes,
+    ComputeDevice Device,
     int Threads)
 {
     public static ScanSettings From(PluginConfiguration configuration) => new(
@@ -329,6 +340,7 @@ public sealed record ScanSettings(
         configuration.MarkAsDefault,
         configuration.CommunityApiKey.Trim(),
         Math.Max(1, configuration.MinimumNoVotes),
+        configuration.Device,
         configuration.Threads > 0 ? Math.Min(configuration.Threads, Environment.ProcessorCount) : (Environment.ProcessorCount + 1) / 2);
 
     private static TriggerPrompts CreatePrompts(TriggerDefinition trigger)

@@ -1,9 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Jellyfin.Plugin.Detectarr.Community;
 
-public sealed record Topic(int Id, string Name);
+public sealed record Topic(int Id, string Name, string? MinimalName);
 
 /// <summary>Talks to the API of DoesTheDogDie.com, described at https://www.doesthedogdie.com/api/3.0.</summary>
 public sealed class CommunityClient(HttpClient http, string apiKey, TimeSpan pause)
@@ -12,6 +13,9 @@ public sealed class CommunityClient(HttpClient http, string apiKey, TimeSpan pau
     public static readonly TimeSpan FreeTierPause = TimeSpan.FromSeconds(2.1);
 
     private DateTime _next = DateTime.MinValue;
+
+    /// <summary>Gets the number of requests left this month, as of the last answer.</summary>
+    public int? RemainingRequests { get; private set; }
 
     public async Task<IReadOnlyList<Topic>> GetTopicsAsync(CancellationToken cancellationToken)
         => await GetAsync<Topic[]>("topics", cancellationToken).ConfigureAwait(false);
@@ -68,22 +72,53 @@ public sealed class CommunityClient(HttpClient http, string apiKey, TimeSpan pau
             using var request = new HttpRequestMessage(HttpMethod.Get, "https://www.doesthedogdie.com/api/v3/" + path);
             request.Headers.TryAddWithoutValidation("X-API-KEY", apiKey);
             using var response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            if (response.Headers.TryGetValues("X-RateLimit-Remaining-Month", out var remaining) && int.TryParse(remaining.First(), out var number))
             {
-                throw new CommunityRefusedException(response.StatusCode == HttpStatusCode.TooManyRequests
-                    ? "DoesTheDogDie.com refused the request because its request limit is used up."
-                    : "DoesTheDogDie.com did not accept the API key.");
+                RemainingRequests = number;
             }
 
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                var message = await DescribeAsync(response, timeout.Token).ConfigureAwait(false);
+                throw response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests
+                    ? new CommunityRefusedException(message)
+                    : new HttpRequestException(message, null, response.StatusCode);
+            }
+
             return await response.Content.ReadFromJsonAsync<T>(timeout.Token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("DoesTheDogDie.com sent an empty answer.");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException("DoesTheDogDie.com did not answer in time.");
+            throw new TimeoutException("no answer within 30 seconds");
         }
     }
+
+    /// <summary>Returns for example "error 401 (invalid_api_key): the key was not accepted".</summary>
+    private static async Task<string> DescribeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string? code = null;
+        try
+        {
+            code = (await response.Content.ReadFromJsonAsync<Problem>(cancellationToken).ConfigureAwait(false))?.Error;
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            // Not from the API itself but, for example, from a proxy.
+        }
+
+        var meaning = (int)response.StatusCode switch
+        {
+            401 => "the key was not accepted",
+            403 => "access was denied",
+            429 => code == "monthly_limit_exceeded" ? "the requests for this month are used up" : "too many requests, try again in a minute",
+            >= 500 => "the site has a problem, try again later",
+            _ => "unexpected answer"
+        };
+        return $"error {(int)response.StatusCode}{(code is null ? string.Empty : $" ({code})")}: {meaning}";
+    }
+
+    private sealed record Problem(string? Error);
 
     private sealed record Title(int Id, string? ItemTypeName);
 
