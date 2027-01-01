@@ -35,7 +35,10 @@ public class TriggerTimelineTests
     public void IgnoresIsolatedHit() => Assert.Empty(Build("....#....."));
 
     [Fact]
-    public void TwoGlimpsesConfirmEachOther() => Assert.Equal([new Appearance(1, 7)], Build("..#...#..."));
+    public void GlimpsesApartDoNotConfirmEachOther() => Assert.Empty(Build("..#.#...#..."));
+
+    [Fact]
+    public void GlimpsesExtendAConfirmedAppearance() => Assert.Equal([new Appearance(1, 9)], Build("..#..##.#..."));
 
     [Fact]
     public void WeakScoresExtendButNeverStart()

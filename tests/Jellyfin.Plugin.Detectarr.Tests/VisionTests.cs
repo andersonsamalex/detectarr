@@ -6,6 +6,8 @@ namespace Jellyfin.Plugin.Detectarr.Tests;
 public class VisionTests
 {
     private static readonly ClipTokenizer _tokenizer = new();
+    private static readonly SiglipTokenizer _siglipTokenizer = new();
+    private static readonly ViewFormat _format = ModelStore.Checker.Views;
 
     // Expected ids come from OpenAI's reference implementation.
     [Theory]
@@ -18,6 +20,40 @@ public class VisionTests
         Assert.Equal(ClipTokenizer.ContextLength, tokens.Length);
         Assert.Equal([49406, .. expected.Select(i => (long)i), 49407], tokens.Take(expected.Length + 2));
         Assert.All(tokens.Skip(expected.Length + 2), t => Assert.Equal(0, t));
+    }
+
+    // Expected ids come from the SentencePiece library.
+    [Theory]
+    [InlineData("a photo of a spider", 235250, 2686, 576, 476, 25221)]
+    [InlineData("  A hypodermic\tneedle, isn't it?", 235250, 21919, 866, 2324, 28767, 235269, 5616, 235303, 235251, 665, 235336)]
+    [InlineData("Caf\u00E9 \u2116 zo\u00EB \U0001F577\uFE0F tarantulas!!", 81453, 22168, 8981, 235979, 235248, 244939, 235969, 5833, 741, 14885, 2024)]
+    [InlineData("Ein Foto von einer Schlange", 27477, 3775, 2232, 6796, 2887, 40381)]
+    [InlineData("\u86C7\u306E\u5199\u771F", 238521, 84500)]
+    public void TokenizesForSiglipLikeTheReference(string text, params int[] expected)
+    {
+        var tokens = _siglipTokenizer.Encode(text);
+        Assert.Equal(SiglipTokenizer.ContextLength, tokens.Length);
+        Assert.Equal([.. expected.Select(i => (long)i), 1], tokens.Take(expected.Length + 1));
+        Assert.All(tokens.Skip(expected.Length + 1), t => Assert.Equal(0, t));
+    }
+
+    [Fact]
+    public void SiglipCutsOffLongTexts()
+    {
+        var tokens = _siglipTokenizer.Encode(string.Join(' ', Enumerable.Repeat("spider", 100)));
+        Assert.Equal(SiglipTokenizer.ContextLength, tokens.Length);
+        Assert.Equal(1, tokens[^1]);
+    }
+
+    [Fact]
+    public void LookAlikesLowerTheScoreOnlyWhereTheyFit()
+    {
+        // Similarities of 0.1 to the trigger, and of 0.11 and 0 to the look-alikes.
+        float[] image = [0.1f, 0.11f, 0];
+        var alone = TriggerDetector.Score(image, [[1, 0, 0]], []);
+        Assert.InRange(alone, 0.48f, 0.51f);
+        Assert.InRange(TriggerDetector.Score(image, [[1, 0, 0]], [[0, 1, 0]]), 0.2f, alone - 0.1f);
+        Assert.Equal(alone, TriggerDetector.Score(image, [[1, 0, 0]], [[0, 0, 1]]), 3);
     }
 
     [Fact]
@@ -35,12 +71,12 @@ public class VisionTests
     [InlineData(796, 448, DetailLevel.Fine, 11)]
     public void ViewsCoverTheWholeFrame(int width, int height, DetailLevel detail, int expectedViews)
     {
-        var views = FrameTiler.Layout(width, height, detail);
+        var views = FrameTiler.Layout(width, height, _format, detail);
         Assert.Equal(expectedViews, views.Count);
         Assert.All(views, v =>
         {
-            Assert.InRange(v.X, 0, width - (v.Stride * FrameTiler.ViewSize));
-            Assert.InRange(v.Y, 0, height - (v.Stride * FrameTiler.ViewSize));
+            Assert.InRange(v.X, 0, width - (v.Stride * _format.Size));
+            Assert.InRange(v.Y, 0, height - (v.Stride * _format.Size));
         });
         for (var y = 0; y < height; y += 7)
         {
@@ -61,8 +97,8 @@ public class VisionTests
             rgb[i * 3] = (byte)(i % 2 * 200);
         }
 
-        var view = new float[FrameTiler.ViewLength];
-        FrameTiler.Extract(rgb, 448, (0, 0, 2), view);
+        var view = new float[_format.Length];
+        FrameTiler.Extract(rgb, 448, (0, 0, 2), _format, view);
         Assert.All(view.Take(224 * 224), v => Assert.Equal(((100 / 255f) - 0.48145466f) / 0.26862954f, v, 4));
         Assert.Equal(-0.40821073f / 0.27577711f, view[^1], 4);
     }

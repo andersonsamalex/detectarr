@@ -13,6 +13,9 @@ public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Run
 
     /// <summary>Gets the longest time, in seconds, that a quick scan leaves between two pictures.</summary>
     public double CheckInterval { get; init; } = 4;
+
+    /// <summary>Gets what the model expects.</summary>
+    public ViewFormat Views { get; init; } = ModelStore.Detector.Views;
 }
 
 /// <summary>Every nth sample from Start up to, but not including, End, or up to the end of the video.</summary>
@@ -44,14 +47,14 @@ public sealed class VideoScanner
     /// <summary>A day, in seconds: reads to the end if the runtime is unknown.</summary>
     private const double LongestTail = 86400;
 
-    /// <param name="scorer">The detector.</param>
+    /// <param name="detector">The detector.</param>
     /// <param name="triggers">Which of the triggers of the detector to look for.</param>
     /// <param name="request">What to scan and how.</param>
     /// <param name="progress">Results of an earlier, interrupted scan; receives the results of this one.</param>
     /// <param name="onProgress">Receives the progress.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task<ScanResult> ScanAsync(
-        ClipScorer scorer,
+        TriggerDetector detector,
         IReadOnlyList<int> triggers,
         ScanRequest request,
         ScanProgress progress,
@@ -63,11 +66,11 @@ public sealed class VideoScanner
         var all = new SampleRange(0, null, 1);
         if (request.Speed == ScanSpeed.Thorough)
         {
-            var pass = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.None, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
+            var pass = await ScanRangeAsync(detector, triggers, request, all, FrameSkipping.None, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
             return new ScanResult(pass.AspectRatio, pass.SampleCount, pass.Scores);
         }
 
-        var coarse = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.KeyFramesOnly, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
+        var coarse = await ScanRangeAsync(detector, triggers, request, all, FrameSkipping.KeyFramesOnly, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
         var keyFrames = coarse.Changes;
         if (coarse.SampleCount == 0)
         {
@@ -122,7 +125,7 @@ public sealed class VideoScanner
         async Task<ScanResult> LookAsync(int from, int to, int every, Action<int> onPart)
         {
             var skipping = every > 1 ? FrameSkipping.Unreferenced : FrameSkipping.None;
-            var part = await ScanRangeAsync(scorer, triggers, request, new SampleRange(from, to, every), skipping, progress, onPart, cancellationToken).ConfigureAwait(false);
+            var part = await ScanRangeAsync(detector, triggers, request, new SampleRange(from, to, every), skipping, progress, onPart, cancellationToken).ConfigureAwait(false);
             return new ScanResult(
                 part.AspectRatio,
                 part.SampleCount * every,
@@ -145,11 +148,11 @@ public sealed class VideoScanner
     {
         await foreach (var frame in FrameReader.ReadAsync(request, new SampleRange(sample, sample + 1, 1), FrameSkipping.None, cancellationToken).ConfigureAwait(false))
         {
-            var layout = FrameTiler.Layout(frame.Width, frame.Height, request.Detail);
-            var views = new float[layout.Count * FrameTiler.ViewLength];
+            var layout = FrameTiler.Layout(frame.Width, frame.Height, request.Views, request.Detail);
+            var views = new float[layout.Count * request.Views.Length];
             for (var i = 0; i < layout.Count; i++)
             {
-                FrameTiler.Extract(frame.Rgb, frame.Width, layout[i], views.AsSpan(i * FrameTiler.ViewLength, FrameTiler.ViewLength));
+                FrameTiler.Extract(frame.Rgb, frame.Width, layout[i], request.Views, views.AsSpan(i * request.Views.Length, request.Views.Length));
             }
 
             return (views, layout.Count);
@@ -160,7 +163,7 @@ public sealed class VideoScanner
 
     /// <summary>Scans a range of samples, or what an interrupted scan left of it.</summary>
     private static async Task<PassResult> ScanRangeAsync(
-        ClipScorer scorer,
+        TriggerDetector detector,
         IReadOnlyList<int> triggers,
         ScanRequest request,
         SampleRange range,
@@ -242,9 +245,9 @@ public sealed class VideoScanner
                 {
                     // Some files change resolution half-way.
                     size = (frame.Width, frame.Height);
-                    layout = FrameTiler.Layout(size.Width, size.Height, request.Detail);
+                    layout = FrameTiler.Layout(size.Width, size.Height, request.Views, request.Detail);
                     framesPerBatch = Math.Max(1, MaxViewsPerBatch / layout.Count);
-                    input = new float[framesPerBatch * layout.Count * FrameTiler.ViewLength];
+                    input = new float[framesPerBatch * layout.Count * request.Views.Length];
                     if (index == 1)
                     {
                         aspectRatio = size.Width / (double)size.Height;
@@ -266,10 +269,10 @@ public sealed class VideoScanner
 
                 cancellationToken.ThrowIfCancellationRequested();
                 Parallel.For(0, batch.Count * layout.Count, new ParallelOptions { MaxDegreeOfParallelism = request.Threads }, i =>
-                    FrameTiler.Extract(batch[i / layout.Count].Frame.Rgb, size.Width, layout[i % layout.Count], input.AsSpan(i * FrameTiler.ViewLength, FrameTiler.ViewLength)));
+                    FrameTiler.Extract(batch[i / layout.Count].Frame.Rgb, size.Width, layout[i % layout.Count], request.Views, input.AsSpan(i * request.Views.Length, request.Views.Length)));
 
                 // A trigger is in the frame if any view shows it.
-                var results = scorer.Score(input, batch.Count * layout.Count).Chunk(layout.Count);
+                var results = detector.Score(input, batch.Count * layout.Count).Chunk(layout.Count);
                 foreach (var (views, samples) in results.Zip(batch.Select(b => b.Samples)))
                 {
                     for (var t = 0; t < triggers.Count; t++)

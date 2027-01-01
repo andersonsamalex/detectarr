@@ -31,7 +31,7 @@ public static class FrameReader
         FrameSkipping skipping,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var shortSide = FrameTiler.ShortSide(request.Detail);
+        var shortSide = FrameTiler.ShortSide(request.Views, request.Detail);
 
         // Scaling by the display aspect ratio undoes anamorphic pixels.
         // round=up takes what is on screen at the sample time, not the nearest frame after it.

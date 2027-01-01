@@ -21,6 +21,26 @@ jobs:
       - run: dotnet test
       - run: ./build.sh
 
+      # The models that the plugin downloads. Until they are released, every push checks that they can still be made.
+      - name: Models
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_RELEASE: ${{ github.ref_name == github.event.repository.default_branch }}
+        run: |
+          tag=$(sed -n 's:.*/releases/download/\(model-[0-9]*\)/.*:\1:p' src/Jellyfin.Plugin.Detectarr/Vision/ModelStore.cs)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released"
+            exit 0
+          fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --extra-index-url https://download.pytorch.org/whl/cpu -r model/requirements.txt
+          "$RUNNER_TEMP/venv/bin/python" model/prepare.py "$RUNNER_TEMP/models"
+          if [ "$IS_RELEASE" = true ]; then
+            # Never the latest release: that is where Jellyfin looks for the manifest.
+            gh release create "$tag" --target "$GITHUB_SHA" --latest=false --title "Models" --notes-file model/licenses/notes.md \
+              "$RUNNER_TEMP"/models/*-int8-*.onnx model/licenses/*-LICENSE.txt
+          fi
+
       # A new version number on the main branch is a release. The manifest is part of it, so
       # .../releases/latest/download/manifest.json always lists every version.
       - name: Release

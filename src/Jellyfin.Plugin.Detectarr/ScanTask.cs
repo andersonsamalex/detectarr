@@ -71,7 +71,7 @@ public sealed class ScanTask(
             logger.LogWarning("Detectarr: There are no triggers to look for. Add some in the settings of the plugin");
         }
 
-        ClipScorer? scorer = null;
+        TriggerDetector? detector = null;
         DoubleChecker? checker = null;
         var device = settings.Device;
         var canCheck = settings.DoubleCheck;
@@ -105,7 +105,7 @@ public sealed class ScanTask(
         }
         finally
         {
-            scorer?.Dispose();
+            detector?.Dispose();
             checker?.Dispose();
         }
 
@@ -122,7 +122,7 @@ public sealed class ScanTask(
             var thoroughSource = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{ModelStore.Detector.Id}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
-            var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick" + (settings.CheckInterval == 4 ? string.Empty : settings.CheckInterval.ToString(CultureInfo.InvariantCulture)); // without 4 for scans by earlier versions
+            var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick" + settings.CheckInterval.ToString(CultureInfo.InvariantCulture);
             var runtime = TimeSpan.FromTicks(video.RunTimeTicks ?? 0).TotalSeconds;
 
             var scan = await cache.LoadAsync<CachedScan>(video.Id, cancellationToken).ConfigureAwait(false);
@@ -149,8 +149,8 @@ public sealed class ScanTask(
             {
                 checker?.Dispose(); // Small servers do not have the memory for both models at once.
                 checker = null;
-                scorer ??= await CreateScorerAsync(settings, device, cancellationToken).ConfigureAwait(false);
-                device = scorer.IsOnGraphicsCard ? device : ComputeDevice.Cpu; // No need to test the graphics card again.
+                detector ??= await CreateDetectorAsync(settings, device, cancellationToken).ConfigureAwait(false);
+                device = detector.IsOnGraphicsCard ? device : ComputeDevice.Cpu; // No need to test the graphics card again.
 
                 // Progress is only valid for the same triggers in the same order.
                 var progressSource = source + "|" + string.Join('|', triggers.Select(t => t.Prompts.Key));
@@ -182,7 +182,7 @@ public sealed class ScanTask(
                 try
                 {
                     result = await scanner.ScanAsync(
-                        scorer,
+                        detector,
                         wanted,
                         new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads) { PartsToCheck = parts, CheckInterval = settings.CheckInterval },
                         progress,
@@ -280,7 +280,7 @@ public sealed class ScanTask(
                 }
 
                 var interval = 1 / found.SamplesPerSecond;
-                var request = new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, found.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads);
+                var request = new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, found.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads) { Views = ModelStore.Checker.Views };
                 var result = new List<IReadOnlyList<Appearance>>();
                 for (var t = 0; t < triggers.Count; t++)
                 {
@@ -303,10 +303,10 @@ public sealed class ScanTask(
                                 {
                                     isChecked = true;
                                     logger.LogInformation("Detectarr: {Position} Double-checking {File}", position, Path.GetFileName(video.Path));
-                                    if (scorer is { IsOnGraphicsCard: false })
+                                    if (detector is { IsOnGraphicsCard: false })
                                     {
-                                        scorer.Dispose();
-                                        scorer = null;
+                                        detector.Dispose();
+                                        detector = null;
                                     }
 
                                     checker ??= await CreateCheckerAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -355,12 +355,14 @@ public sealed class ScanTask(
             .ToList();
     }
 
-    private async Task<ClipScorer> CreateScorerAsync(ScanSettings settings, ComputeDevice device, CancellationToken cancellationToken)
+    private async Task<TriggerDetector> CreateDetectorAsync(ScanSettings settings, ComputeDevice device, CancellationToken cancellationToken)
     {
         try
         {
             var files = await modelStore.GetAsync(ModelStore.Detector, cancellationToken).ConfigureAwait(false);
-            return new ClipScorer(files, settings.Triggers.Select(t => t.Prompts).ToList(), CreateHost(settings, device), logger);
+            var detector = new TriggerDetector(files, settings.Triggers.Select(t => t.Prompts).ToList(), CreateHost(settings, device), logger);
+            modelStore.DeleteOld();
+            return detector;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -433,7 +435,7 @@ public sealed record ScanSettings(
     public static ScanSettings From(PluginConfiguration configuration) => new(
         configuration.Triggers
             .Where(t => t.Enabled)
-            .Select(t => new ActiveTrigger(Math.Clamp(t.Threshold, 0.05, 1), CreatePrompts(t), t.TopicId))
+            .Select(t => new ActiveTrigger(Math.Clamp(t.MinimumScore, 0.05, 1), CreatePrompts(t), t.TopicId))
             .Where(t => t.Prompts.Prompts.Count > 0)
             .ToList(),
         configuration.LibraryIds.Select(id => Guid.TryParse(id, out var guid) ? guid : Guid.Empty).ToHashSet(),

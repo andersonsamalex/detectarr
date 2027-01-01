@@ -44,8 +44,11 @@ public sealed class TriggerDefinition
     /// <summary>Gets or sets descriptions of harmless look-alikes, one per line.</summary>
     public string LookAlikes { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the score (0-1) at which a frame counts as containing the trigger.</summary>
-    public double Threshold { get; set; } = 0.3;
+    /// <summary>
+    /// Gets or sets the score (0-1) at which a frame counts as containing the trigger.
+    /// Was called Threshold up to version 0.5, when another model gave scores that cannot be compared.
+    /// </summary>
+    public double MinimumScore { get; set; } = 0.25;
 
     /// <summary>Gets or sets the matching topic on DoesTheDogDie.com; 0 means none.</summary>
     public int TopicId { get; set; }
@@ -73,7 +76,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether a more accurate model has to confirm what the first one found.</summary>
     public bool DoubleCheck { get; set; } = true;
 
-    /// <summary>Gets or sets how many sampled frames must match before an appearance is believed.</summary>
+    /// <summary>Gets or sets how many sampled frames in a row must match before an appearance is believed.</summary>
     public int MinimumHits { get; set; } = 2;
 
     public double SamplesPerSecond { get; set; } = 2;

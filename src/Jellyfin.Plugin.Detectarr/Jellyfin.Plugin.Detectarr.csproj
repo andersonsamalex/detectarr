@@ -16,6 +16,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Configuration/configPage.html" />
     <EmbeddedResource Include="Resources/bpe_simple_vocab_16e6.txt.gz" LogicalName="clip-vocab.gz" />
+    <EmbeddedResource Include="Resources/siglip_vocab.txt.gz" LogicalName="siglip-vocab.gz" />
     <EmbeddedResource Include="Resources/objects.bin" LogicalName="objects.bin" />
     <InternalsVisibleTo Include="Jellyfin.Plugin.Detectarr.Tests" />
   </ItemGroup>

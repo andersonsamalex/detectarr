@@ -22,7 +22,7 @@ The box never says what the trigger is. Several triggers at once are stacked. Yo
 ## Guide
 
 You need Jellyfin 12 on Linux (glibc, x64 or arm64), Windows (x64 or arm64) or macOS (Apple silicon), with 1 GB of free
-memory and 1 GB of disk space. Only Linux x64 with Jellyfin 12.4 has been tested.
+memory and 1.5 GB of disk space. Only Linux x64 with Jellyfin 12.4 has been tested.
 
 1. **Install.** In Dashboard > Plugins, open the repository settings and add this one:
 
@@ -40,7 +40,7 @@ memory and 1 GB of disk space. Only Linux x64 with Jellyfin 12.4 has been tested
    yourself as described [below](#choosing-triggers). Then **Save**.
 
 4. **Start with a small library.** Select one under Libraries, run **Scan videos for triggers** in Dashboard > Scheduled
-   Tasks, and check a film you know. The first run downloads the detection model (about 600 MB).
+   Tasks, and check a film you know. The first run downloads the detection models (about 950 MB).
 
 5. **Set a schedule.** Add a daily trigger to the same task, for example at 02:00 with a time limit of 4 hours. A scan
    that is stopped continues from the same point the next time, even in the middle of a film. Runs that you start by hand
@@ -63,9 +63,12 @@ get mistaken for it as look-alikes:
 | --- | --- |
 | a photo of a spider<br>a close-up of a spider | a crab<br>a tick<br>an empty spider web |
 
-Few and plain descriptions work best. In a test with about 1,000 photos, the suggestions for snakes found 14 of 17 without
-a false alarm, and those for spiders 5 of 6 with one. Most other topics have not been measured that well and may need
-[tuning](#tuning); small animals such as insects are often missed.
+Few and plain descriptions work best, and concrete things work better than vague ones. In 1,111 pictures from twelve films,
+the descriptions for snakes, spiders, sharks or cockroaches looked suspicious in 0 to 5, but those for ghosts, zombies or
+dead bodies in more than 150. Such triggers need a higher [threshold](#tuning).
+
+With snake and spider photos pasted into film pictures, about 6 in 7 were found. Real scenes are harder. Other topics have
+not been measured that well.
 
 ## DoesTheDogDie.com
 
@@ -108,15 +111,18 @@ This feature is new and has only been tested with a simulated card. Please repor
 
 | Setting | Effect |
 | --- | --- |
-| Look-alikes | Harmless things that cause false alarms. The most effective cure for them. |
-| Threshold | Raise for fewer false alarms, lower for fewer misses. |
+| Look-alikes | Harmless things that cause false alarms. Name what you see when a warning is wrong. |
+| Threshold | How sure the first model has to be (0.25). Raise for fewer false alarms, lower for fewer misses. Below 0.2, weak moments do not get a closer look. |
+| Double-check | A larger model looks at up to three pictures of each suspicious part. Removes most of the remaining false alarms. |
+| Threshold of the more accurate model | How sure the larger model has to be (0.2). Its scores cannot be compared with those of the first. |
 | Off-screen gaps | The longest absence that still counts as one appearance (10 s). |
-| Matching frames needed | 2 by default. 1 also catches flashes of under a second. |
+| Matching frames in a row needed | 2 by default, which filters out random errors. 1 also catches flashes of under a second. |
+| Look at a picture at least every | For the quick speed (4 s). A quarter of the shots in films last less than 2 seconds, so a lower number misses less but takes longer. |
 | Speed: Thorough | Decodes the whole video instead of key frames and suspicious parts. 3 to 4 times slower; can catch things on screen for under 4 seconds that Quick misses. |
 | Detail: Fine | Adds zoomed-in views to find smaller objects; about four times slower. |
 
 Scores are cached, so changing thresholds, timings or appearance takes effect on the next run without scanning again.
-Changing descriptions, look-alikes, frame rate, speed or detail does scan again.
+Changing descriptions, look-alikes, frame rate, check interval, speed or detail does scan again.
 
 ## Troubleshooting
 
@@ -142,8 +148,9 @@ journalctl -u jellyfin -f -n 1000 -o cat | grep --line-buffered Detectarr:
 - **Jellyfin shows one subtitle track at a time**, so videos in another original language get a second track that also
   contains the dialogue subtitles in your language. The one that suits the default audio is preselected. The original
   language comes from the metadata, or else from the default audio track.
-- Only text subtitles can be merged. Blu-ray (PGS) and DVD subtitles are images: such videos get the indicator alone, and
-  the log says so. Adding an `.srt` file next to the video fixes that on the next run.
+- Text subtitles are merged if there are any. Otherwise Blu-ray subtitles (PGS), which are pictures, are traced to shapes;
+  the tracks get much larger and the letters slightly less smooth. DVD subtitles cannot be merged: such videos get the
+  indicator alone, and the log says so. Adding an `.srt` file next to the video gives the best result on the next run.
 - For videos originally in your language nothing is merged, so the indicator takes the place of any other subtitles.
 - Whether a track starts by itself depends on each user's subtitle mode. *None* never does, and *Always* prefers normal
   subtitles for videos in the user's own language.
@@ -155,18 +162,19 @@ journalctl -u jellyfin -f -n 1000 -o cat | grep --line-buffered Detectarr:
 ## How it works
 
 ffmpeg samples 2 frames per second. In the quick mode it first decodes only the key frames, which encoders place at most
-cuts, and samples any longer gap between them every 2.5 seconds. Only the parts where a trigger may have come or gone
+cuts, and samples any gap between them of more than 4 seconds. Only the parts where a trigger may have come or gone
 are then decoded in full. Frames that show the same picture as the one before are not analysed again.
 
-Each frame is cut into overlapping squares, which
-[CLIP](https://github.com/openai/CLIP) (ViT-B/32, through ONNX Runtime) compares with the trigger
-descriptions, the look-alikes and a set of ordinary scenes. `TriggerTimeline` turns the scores into appearances: a frame
-has to reach the threshold to start one, weaker frames can continue it, short gaps are bridged, and isolated hits are
-dropped. Start and end are padded by one sample, so warnings are early rather than late. `AssWriter` adds the boxes to an
+Each frame is cut into overlapping squares, which [SigLIP 2](https://github.com/google-research/big_vision) (B/32, through
+ONNX Runtime) compares with the trigger descriptions and the look-alikes. `TriggerTimeline` turns the scores into
+appearances: two frames in a row have to reach the threshold, short gaps are bridged, and isolated hits are dropped.
+[CLIP](https://github.com/openai/CLIP) ViT-L/14, which is about ten times slower, then looks at the best pictures of every
+suspicious part and compares them with about 500 everyday things as well. One confirmed picture is enough. Start and end are padded by one sample, so warnings are early rather than late. `AssWriter` adds the boxes to an
 empty script or to the dialogue that `DialogueSelector` picked.
 
 ## Development
 
 `dotnet test` runs the tests and `./build.sh` creates the package. To release, raise the version in
 `Directory.Build.props`, describe it in `CHANGELOG.md` and push to `main`; the workflow publishes the package and the
-updated repository manifest.
+updated repository manifest. `model/prepare.py` makes the model files from the originals of Google (Apache 2.0) and OpenAI
+(MIT); the workflow publishes them once as a release of their own.

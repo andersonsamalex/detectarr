@@ -1,3 +1,11 @@
+## 0.6.0.0
+
+- **All videos are scanned again**, because detection works differently and the old scores cannot be compared. Every trigger starts with the new default threshold of 0.25; your other settings stay.
+- Far fewer false alarms, in three steps: a newer and more accurate model (SigLIP 2) looks at the whole video, two frames in a row have to match, and a second, larger model double-checks what is left. Each step can be tuned or turned off.
+- Downloads about 400 MB for the first model and 550 MB for the second on the next run. The old model (600 MB) is deleted.
+- Dialogue subtitles that are pictures (PGS, from Blu-rays) can now be merged too. They are traced to shapes, so that no transcoding is needed. Text subtitles are always preferred.
+- New setting for how often a quick scan looks at a picture at least (4 seconds).
+
 ## 0.5.0.0
 
 - Can run the detection on a graphics card through WebGPU (Vulkan, Direct3D 12 or Metal). By default it is tested at the start of a scan and only used if its results are right and it is faster than the processor. This is new and has not been tried on many cards yet; set Hardware to "Processor only" if it causes trouble.

@@ -6,26 +6,28 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace Jellyfin.Plugin.Detectarr.Vision;
 
-/// <summary>Where and how to run the image half of CLIP.</summary>
+/// <summary>Where and how to run the image half of a model.</summary>
 /// <param name="Device">The choice of the user.</param>
 /// <param name="Threads">CPU threads.</param>
 /// <param name="LibraryFolder">A folder with a Vulkan loader, for systems without their own.</param>
 /// <param name="CrashMarker">A file that exists while the graphics card is being tried.</param>
 public sealed record ModelHost(ComputeDevice Device, int Threads, string LibraryFolder, string CrashMarker);
 
-/// <summary>The image half of CLIP, on the graphics card if that works and is worth it, otherwise on the processor.</summary>
+/// <summary>The image half of a model, on the graphics card if that works and is worth it, otherwise on the processor.</summary>
 public sealed class VisualModel : IDisposable
 {
     private const int TestViews = 9;
 
     private readonly string _path;
+    private readonly ViewFormat _views;
     private readonly ModelHost _host;
     private readonly ILogger _logger;
     private InferenceSession _session;
 
-    public VisualModel(string path, ModelHost host, ILogger logger)
+    public VisualModel(string path, ViewFormat views, ModelHost host, ILogger logger)
     {
         _path = path;
+        _views = views;
         _host = host;
         _logger = logger;
         _session = (host.Device == ComputeDevice.Cpu ? null : TryGraphicsCard()) ?? CreateCpuSession();
@@ -36,12 +38,12 @@ public sealed class VisualModel : IDisposable
     /// <summary>Returns one normalised embedding per view.</summary>
     public float[][] Embed(float[] views, int count)
     {
-        long[] shape = [count, 3, FrameTiler.ViewSize, FrameTiler.ViewSize];
+        long[] shape = [count, 3, _views.Size, _views.Size];
         if (IsOnGraphicsCard)
         {
             try
             {
-                return ClipScorer.Run(_session, views, shape);
+                return Embeddings.Run(_session, views, shape);
             }
             catch (Exception ex) when (ex is OnnxRuntimeException or InvalidDataException)
             {
@@ -53,7 +55,7 @@ public sealed class VisualModel : IDisposable
             }
         }
 
-        return ClipScorer.Run(_session, views, shape);
+        return Embeddings.Run(_session, views, shape);
     }
 
     public void Dispose() => _session.Dispose();
@@ -133,20 +135,20 @@ public sealed class VisualModel : IDisposable
         }
     }
 
-    private static (float[][] Result, TimeSpan Time) Measure(InferenceSession session)
+    private (float[][] Result, TimeSpan Time) Measure(InferenceSession session)
     {
         var random = new Random(1);
-        var views = new float[TestViews * FrameTiler.ViewLength];
+        var views = new float[TestViews * _views.Length];
         for (var i = 0; i < views.Length; i++)
         {
             views[i] = (random.NextSingle() * 3) - 1.5f;
         }
 
         // The first run includes one-time work such as compiling shaders.
-        long[] shape = [TestViews, 3, FrameTiler.ViewSize, FrameTiler.ViewSize];
-        ClipScorer.Run(session, views, shape);
+        long[] shape = [TestViews, 3, _views.Size, _views.Size];
+        Embeddings.Run(session, views, shape);
         var clock = Stopwatch.StartNew();
-        return (ClipScorer.Run(session, views, shape), clock.Elapsed);
+        return (Embeddings.Run(session, views, shape), clock.Elapsed);
     }
 
     private static string VendorName(uint id) => id switch

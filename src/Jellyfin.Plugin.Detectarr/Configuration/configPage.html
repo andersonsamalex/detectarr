@@ -45,15 +45,15 @@
                 <h2>Detection</h2>
                 <div class="inputContainer"><input is="emby-input" type="number" id="SamplesPerSecond" min="0.2" max="10" step="0.1" required label="Frames checked per second" /></div>
                 <div class="inputContainer">
-                    <input is="emby-input" type="number" id="MinimumHits" min="1" max="100" step="1" required label="Matching frames needed" />
-                    <div class="fieldDescription">1 also catches very short flashes, but causes more false alarms.</div>
+                    <input is="emby-input" type="number" id="MinimumHits" min="1" max="100" step="1" required label="Matching frames in a row needed" />
+                    <div class="fieldDescription">Filters out random errors. 1 also catches flashes of under a second, but causes more false alarms.</div>
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="number" id="CheckInterval" min="1" max="60" step="0.5" required label="Look at a picture at least every (seconds)" />
                     <div class="fieldDescription">For the quick speed. Higher is faster, but misses triggers that are on screen for less than this time. Videos often have more pictures that are quick to check, and those are always used.</div>
                 </div>
-                <label class="checkboxContainer checkboxContainer-withDescription"><input is="emby-checkbox" type="checkbox" id="DoubleCheck" /><span>Double-check warnings with a more accurate model</span></label>
-                <div class="fieldDescription checkboxFieldDescription">Removes most false alarms. Downloads another 550 MB once and takes up to a few minutes more per false alarm.</div>
+                <label class="checkboxContainer" style="margin-bottom:0"><input is="emby-checkbox" type="checkbox" id="DoubleCheck" /><span>Double-check warnings with a more accurate model</span></label>
+                <div class="fieldDescription" style="margin-bottom:1.8em">Removes false alarms that stay wrong from frame to frame, such as a hockey stick taken for a snake. Downloads another 550 MB once and looks at up to three pictures of each suspicious part.</div>
                 <div class="inputContainer">
                     <input is="emby-input" type="number" id="ConfirmationThreshold" min="0.01" max="1" step="0.01" required label="Threshold of the more accurate model" />
                     <div class="fieldDescription">Raise it if there are false alarms, lower it if appearances are missed. Changes need no new scan.</div>
@@ -80,7 +80,7 @@
                 </div>
                 <div class="inputContainer"><input is="emby-input" type="number" id="Threads" min="0" step="1" required label="CPU threads (0 = half of the cores)" /></div>
 
-                <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second, speed and detail need a new scan of the videos.</p>
+                <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second, check interval, speed and detail need a new scan of the videos.</p>
                 <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
             </form>
         </div>
@@ -167,11 +167,11 @@
                     <div class="inputContainer"><input is="emby-input" type="text" data-field="Name" required label="Name" /></div>
                     <label class="inputContainer" style="display:block"><span class="inputLabel">Descriptions</span><textarea is="emby-textarea" rows="4" data-field="Prompts" required class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
                     <label class="inputContainer" style="display:block"><span class="inputLabel">Look-alikes</span><textarea is="emby-textarea" rows="3" data-field="LookAlikes" class="emby-textarea" style="width:100%;box-sizing:border-box"></textarea></label>
-                    <div class="inputContainer"><input is="emby-input" type="number" data-field="Threshold" min="0.05" max="1" step="0.01" required label="Threshold (0.05 - 1)" /></div>
+                    <div class="inputContainer"><input is="emby-input" type="number" data-field="MinimumScore" min="0.05" max="1" step="0.01" required label="Threshold (0.05 - 1)" /></div>
                     <button is="emby-button" type="button" class="raised"><span>Remove</span></button>`;
                 const get = name => row.querySelector('[data-field=' + name + ']');
                 get('Enabled').checked = trigger.Enabled;
-                ['Name', 'Prompts', 'LookAlikes', 'Threshold'].forEach(name => { get(name).value = trigger[name]; });
+                ['Name', 'Prompts', 'LookAlikes', 'MinimumScore'].forEach(name => { get(name).value = trigger[name]; });
                 showTopics(get('TopicId'), trigger.TopicId);
                 let previous = findTopic(trigger.TopicId);
                 get('TopicId').addEventListener('change', () => {
@@ -190,7 +190,7 @@
                         Name: get('Name').value,
                         Prompts: get('Prompts').value,
                         LookAlikes: get('LookAlikes').value,
-                        Threshold: parseFloat(get('Threshold').value),
+                        MinimumScore: parseFloat(get('MinimumScore').value),
                         TopicId: parseInt(get('TopicId').value, 10)
                     };
                 });
@@ -225,7 +225,7 @@
 
             field('detectarrTest').addEventListener('click', connect);
             field('detectarrAdd').addEventListener('click', () =>
-                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', Threshold: 0.3, TopicId: 0 }));
+                addTrigger({ Enabled: true, Name: '', Prompts: '', LookAlikes: '', MinimumScore: 0.25, TopicId: 0 }));
 
             field('detectarrForm').addEventListener('submit', event => {
                 event.preventDefault();

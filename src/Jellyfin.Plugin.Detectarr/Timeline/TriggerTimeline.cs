@@ -3,12 +3,15 @@ namespace Jellyfin.Plugin.Detectarr.Timeline;
 /// <summary>One continuous appearance, in seconds, after brief off-screen gaps have been bridged.</summary>
 public readonly record struct Appearance(double Start, double End);
 
+/// <param name="Threshold">The score that counts as a hit.</param>
+/// <param name="MergeGapSeconds">The longest absence that still counts as the same appearance.</param>
+/// <param name="MinimumHits">How many hits in a row an appearance has to contain.</param>
 public sealed record TimelineOptions(double Threshold, double MergeGapSeconds, int MinimumHits);
 
 /// <summary>Turns noisy per-sample scores into appearances.</summary>
 public static class TriggerTimeline
 {
-    /// <summary>Ordinary footage often reaches 0.3, so an appearance must not last that long.</summary>
+    /// <summary>Weak scores prove little, so an appearance with a high threshold must not last on them.</summary>
     private const double LowestRelease = 0.48;
 
     /// <summary>Once a trigger is on screen, it stays "present" until its score drops below this level.</summary>
@@ -22,12 +25,15 @@ public static class TriggerTimeline
     {
         var result = new List<Appearance>();
         double start = 0, end = 0;
-        var hits = 0;
+        var inARow = 0;
+        var hits = 0; // the most in a row
+        var hasHits = false;
         var active = false;
 
         for (var i = 0; i < scores.Count; i++)
         {
             var hit = scores[i] >= options.Threshold;
+            inARow = hit ? inARow + 1 : 0;
             if (!hit && !(active && scores[i] >= Release(options.Threshold)))
             {
                 active = false;
@@ -39,19 +45,19 @@ public static class TriggerTimeline
             var from = Math.Max(0, (i - 1) * interval);
             var to = Math.Min(duration, (i + 1) * interval);
 
-            // Bridge gaps before counting hits, so that two glimpses a few seconds apart confirm each other.
-            if (hits > 0 && from - end > options.MergeGapSeconds)
+            if (hasHits && from - end > options.MergeGapSeconds)
             {
                 Flush();
             }
 
-            if (hits == 0)
+            if (!hasHits)
             {
                 start = from;
+                hasHits = true;
             }
 
             end = to;
-            hits += hit ? 1 : 0;
+            hits = Math.Max(hits, inARow);
             active = true;
         }
 
@@ -60,12 +66,14 @@ public static class TriggerTimeline
 
         void Flush()
         {
-            if (hits > 0 && hits >= options.MinimumHits && end > start)
+            // Random errors do not repeat in the next frame.
+            if (hasHits && hits >= options.MinimumHits && end > start)
             {
                 result.Add(new Appearance(start, end));
             }
 
             hits = 0;
+            hasHits = false;
         }
     }
 }
