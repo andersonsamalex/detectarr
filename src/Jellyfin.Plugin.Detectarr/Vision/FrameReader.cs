@@ -4,27 +4,43 @@ using System.Runtime.CompilerServices;
 
 namespace Jellyfin.Plugin.Detectarr.Vision;
 
+public enum FrameSkipping
+{
+    None,
+
+    /// <summary>Skips frames that no other frame is based on. Somewhat faster; the frame before is repeated.</summary>
+    Unreferenced,
+
+    /// <summary>Decodes key frames only, which is many times faster. Each is repeated until the next one.</summary>
+    KeyFramesOnly
+}
+
 public sealed record Frame(int Width, int Height, byte[] Rgb);
 
 /// <summary>Decodes a video to evenly spaced small frames with ffmpeg.</summary>
 public static class FrameReader
 {
-    /// <summary>Yields frame i of the video at i / samplesPerSecond seconds.</summary>
+    /// <summary>Yields the samples of the video or range in order.</summary>
+    /// <param name="request">What to read and how.</param>
+    /// <param name="range">The samples to read, or null for all.</param>
+    /// <param name="skipping">Which frames need not be decoded.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     public static async IAsyncEnumerable<Frame> ReadAsync(
-        string ffmpegPath,
-        string videoPath,
-        double samplesPerSecond,
-        int shortSide,
-        int threads,
+        ScanRequest request,
+        SampleRange? range,
+        FrameSkipping skipping,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var shortSide = FrameTiler.ShortSide(request.Detail);
+
         // Scaling by the display aspect ratio undoes anamorphic pixels.
+        // round=up takes what is on screen at the sample time, not the nearest frame after it.
         // start_time=0 keeps sample times aligned when the video stream starts late.
         var filter = string.Create(
             CultureInfo.InvariantCulture,
-            $"fps={samplesPerSecond}:start_time=0,scale=w='if(gte(dar,1),2*trunc({shortSide}*dar/2),{shortSide})':h='if(gte(dar,1),{shortSide},2*trunc({shortSide}/dar/2))':flags=bicubic,setsar=1,format=rgb24");
+            $"fps={request.SamplesPerSecond / (range?.Every ?? 1)}:start_time=0:round=up,scale=w='if(gte(dar,1),2*trunc({shortSide}*dar/2),{shortSide})':h='if(gte(dar,1),{shortSide},2*trunc({shortSide}/dar/2))':flags=bicubic,setsar=1,format=rgb24");
 
-        var info = new ProcessStartInfo(ffmpegPath)
+        var info = new ProcessStartInfo(request.FfmpegPath)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -32,10 +48,20 @@ public static class FrameReader
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        string[] section = range is { } r
+            ? ["-ss", Seconds(r.Start), "-t", Seconds(r.End - r.Start)]
+            : [];
+        string[] skipped = skipping switch
+        {
+            FrameSkipping.KeyFramesOnly => ["-skip_frame", "nokey"],
+            FrameSkipping.Unreferenced => ["-skip_frame", "noref"],
+            _ => []
+        };
         string[] arguments =
         [
-            "-v", "error", "-nostdin", "-threads", threads.ToString(CultureInfo.InvariantCulture),
-            "-i", "file:" + videoPath,
+            "-v", "error", "-nostdin", "-filter_threads", "1", "-threads", request.Threads.ToString(CultureInfo.InvariantCulture),
+            .. skipped, .. section,
+            "-i", "file:" + request.VideoPath,
             "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", filter,
             "-c:v", "ppm", "-f", "image2pipe", "-"
         ];
@@ -69,6 +95,8 @@ public static class FrameReader
                 process.Kill(true);
             }
         }
+
+        string Seconds(int samples) => (samples / request.SamplesPerSecond).ToString("0.######", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Reads "P6 width height 255" and returns null at the end of the stream.</summary>

@@ -1,3 +1,10 @@
+## 0.3.0.0
+
+- Scanning takes 3 to 4 times less processor time. The new default speed "Quick" checks the key frames first and decodes everything else only where something may have come or gone. "Thorough" scans the whole video as before.
+- Still shots are no longer analysed again and again.
+- By default, uses half of the processor cores rounded up instead of down.
+- Videos that were already scanned are not scanned again.
+
 ## 0.2.0.0
 
 - The indicator is now a small coloured box in the top right corner with only a countdown. It no longer names the trigger.

@@ -2,6 +2,15 @@ using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.Detectarr.Configuration;
 
+public enum ScanSpeed
+{
+    /// <summary>Checks the key frames first, then everything around those that look suspicious.</summary>
+    Quick,
+
+    /// <summary>Decodes the whole video.</summary>
+    Thorough
+}
+
 public enum DetailLevel
 {
     /// <summary>Overlapping full-height squares across the frame.</summary>
@@ -67,6 +76,8 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     public int MinimumHits { get; set; } = 2;
 
     public double SamplesPerSecond { get; set; } = 2;
+
+    public ScanSpeed Speed { get; set; } = ScanSpeed.Quick;
 
     public DetailLevel Detail { get; set; } = DetailLevel.Standard;
 

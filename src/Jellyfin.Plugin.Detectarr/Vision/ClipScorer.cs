@@ -29,7 +29,7 @@ public sealed class ClipScorer : IDisposable
     public ClipScorer(ModelFiles files, IReadOnlyList<TriggerPrompts> triggers, int threads)
     {
         NativeRuntime.Register();
-        using var options = new SessionOptions { IntraOpNumThreads = threads };
+        using var options = new SessionOptions { IntraOpNumThreads = threads, EnableCpuMemArena = false };
 
         // The text half is only needed once, so it does not stay in memory.
         using (var textual = new InferenceSession(files.Textual, options))

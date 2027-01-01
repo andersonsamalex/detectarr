@@ -74,15 +74,16 @@ public sealed class ScanTask(
         async Task ProcessAsync(Video video, Action<double> onProgress)
         {
             var file = new FileInfo(video.Path);
-            var source = string.Create(
+            var thoroughSource = string.Create(
                 CultureInfo.InvariantCulture,
                 $"{ModelStore.ModelId}|{file.Length}|{file.LastWriteTimeUtc.Ticks}|{settings.SamplesPerSecond}|{settings.Detail}");
+            var source = settings.Speed == ScanSpeed.Thorough ? thoroughSource : thoroughSource + "|quick";
             var runtime = TimeSpan.FromTicks(video.RunTimeTicks ?? 0).TotalSeconds;
 
             var scan = await cache.LoadAsync<CachedScan>(video.Id, cancellationToken).ConfigureAwait(false);
-            if (scan?.Source != source)
+            if (scan?.Source != source && scan?.Source != thoroughSource)
             {
-                scan = null; // the file or the scan settings changed
+                scan = null; // The file or the scan settings changed. A thorough scan also serves for a quick one.
             }
 
             if (settings.Triggers.Any(t => scan?.Scores.ContainsKey(t.Prompts.Key) != true))
@@ -93,11 +94,7 @@ public sealed class ScanTask(
                 var result = await scanner.ScanAsync(
                     scorer,
                     settings.Triggers.Count,
-                    mediaEncoder.EncoderPath,
-                    video.Path,
-                    settings.SamplesPerSecond,
-                    settings.Detail,
-                    settings.Threads,
+                    new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads),
                     done => onProgress(Math.Min(1, done / expected)),
                     cancellationToken).ConfigureAwait(false);
                 if (result.SampleCount == 0)
@@ -189,6 +186,7 @@ public sealed record ScanSettings(
     double MergeGapSeconds,
     int MinimumHits,
     double SamplesPerSecond,
+    ScanSpeed Speed,
     DetailLevel Detail,
     string SubtitleLanguage,
     bool MarkAsDefault,
@@ -205,10 +203,11 @@ public sealed record ScanSettings(
         Math.Clamp(configuration.MergeGapSeconds, 0, 600),
         Math.Clamp(configuration.MinimumHits, 1, 100),
         Math.Clamp(configuration.SamplesPerSecond, 0.2, 10),
+        configuration.Speed,
         configuration.Detail,
         configuration.SubtitleLanguage,
         configuration.MarkAsDefault,
-        configuration.Threads > 0 ? Math.Min(configuration.Threads, Environment.ProcessorCount) : Math.Max(1, Environment.ProcessorCount / 2));
+        configuration.Threads > 0 ? Math.Min(configuration.Threads, Environment.ProcessorCount) : (Environment.ProcessorCount + 1) / 2);
 
     private static TriggerPrompts CreatePrompts(TriggerDefinition trigger)
     {

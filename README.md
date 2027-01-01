@@ -40,10 +40,11 @@ The first run downloads the detection model (about 600 MB) into Jellyfin's data 
 | Threshold | Raise for fewer false alarms, lower for fewer misses. |
 | Off-screen gaps | The longest absence that still counts as one appearance (10 s). |
 | Matching frames needed | 2 by default. 1 also catches flashes of under a second. |
+| Speed: Thorough | Decodes the whole video instead of key frames and suspicious parts. 3 to 4 times slower; can catch things on screen for under 4 seconds that Quick misses. |
 | Detail: Fine | Adds zoomed-in views to find smaller objects; about four times slower. |
 
 Scores are cached, so changing thresholds, timings or appearance takes effect on the next run without scanning again.
-Changing descriptions, look-alikes, frame rate or detail does scan again.
+Changing descriptions, look-alikes, frame rate, speed or detail does scan again.
 
 ## Good to know
 
@@ -58,11 +59,17 @@ Changing descriptions, look-alikes, frame rate or detail does scan again.
 - Clients that cannot draw ASS need the server to burn it in, which means transcoding.
 - Tracks are saved as `<video>.Detectarr.*.ass` next to the video, or in Jellyfin's metadata folder if the
   library is read-only or set not to store subtitles with media. Uninstalling the plugin does not delete them.
+- Scanning is heavy work for the processor and does not use a graphics card. Allow 1 GB of free memory. Processors without
+  AVX2 (Intel before 2013) are several times slower. A scan can be stopped at any time; finished videos are kept.
 - Disc images and disc folders are skipped.
 
 ## How it works
 
-ffmpeg samples 2 frames per second. Each frame is cut into overlapping squares, which
+ffmpeg samples 2 frames per second. In the quick mode it first decodes only the key frames, which encoders place at most
+cuts, and samples any longer gap between them every 2.5 seconds. Only the parts where a trigger may have come or gone
+are then decoded in full. Frames that show the same picture as the one before are not analysed again.
+
+Each frame is cut into overlapping squares, which
 [CLIP](https://github.com/openai/CLIP) (ViT-B/32, on the CPU through ONNX Runtime) compares with the trigger
 descriptions, the look-alikes and a set of ordinary scenes. `TriggerTimeline` turns the scores into appearances: a frame
 has to reach the threshold to start one, weaker frames can continue it, short gaps are bridged, and isolated hits are

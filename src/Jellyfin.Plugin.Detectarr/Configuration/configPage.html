@@ -35,6 +35,12 @@
                     <div class="fieldDescription">1 also catches very short flashes, but causes more false alarms.</div>
                 </div>
                 <div class="selectContainer">
+                    <select is="emby-select" id="Speed" label="Speed">
+                        <option value="Quick">Quick (key frames first, then a closer look where needed)</option>
+                        <option value="Thorough">Thorough (every part of the video, many times slower)</option>
+                    </select>
+                </div>
+                <div class="selectContainer">
                     <select is="emby-select" id="Detail" label="Detail">
                         <option value="Standard">Standard</option>
                         <option value="Fine">Fine (finds smaller objects, several times slower)</option>
@@ -42,7 +48,7 @@
                 </div>
                 <div class="inputContainer"><input is="emby-input" type="number" id="Threads" min="0" step="1" required label="CPU threads (0 = half of the cores)" /></div>
 
-                <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second and detail need a new scan of the videos.</p>
+                <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second, speed and detail need a new scan of the videos.</p>
                 <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
             </form>
         </div>
@@ -54,7 +60,7 @@
             const field = id => page.querySelector('#' + id);
             const numbers = ['WarningSeconds', 'MergeGapSeconds', 'SamplesPerSecond', 'MinimumHits', 'Threads'];
             const checks = ['MarkAsDefault'];
-            const texts = ['SubtitleLanguage', 'Detail'];
+            const texts = ['SubtitleLanguage', 'Speed', 'Detail'];
 
             // No template placeholders in this file: Jellyfin replaces them with translations.
             function addTrigger(trigger) {
