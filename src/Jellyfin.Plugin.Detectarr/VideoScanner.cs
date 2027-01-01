@@ -15,6 +15,20 @@ public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Run
 /// <summary>Every nth sample from Start up to, but not including, End, or up to the end of the video.</summary>
 public sealed record SampleRange(int Start, int? End, int Every);
 
+/// <summary>Receives how far a stage of the scan is, from 0 to 1. Only the first stage covers the whole video.</summary>
+public delegate void ScanProgressHandler(ScanStage stage, double fraction);
+
+public enum ScanStage
+{
+    FirstPass,
+
+    /// <summary>The time after the last key frame and long times between key frames.</summary>
+    Gaps,
+
+    /// <summary>The parts that looked suspicious or were reported.</summary>
+    CloserLook
+}
+
 /// <summary>Scores of one video: one list per trigger, one value per sampled frame.</summary>
 public sealed record ScanResult(double AspectRatio, int SampleCount, float[][] Scores);
 
@@ -37,24 +51,26 @@ public sealed class VideoScanner
     /// <param name="triggers">Which of the triggers of the detector to look for.</param>
     /// <param name="request">What to scan and how.</param>
     /// <param name="progress">Results of an earlier, interrupted scan; receives the results of this one.</param>
-    /// <param name="onProgress">Receives the number of samples of the video that are done.</param>
+    /// <param name="onProgress">Receives the progress.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task<ScanResult> ScanAsync(
         ClipScorer scorer,
         IReadOnlyList<int> triggers,
         ScanRequest request,
         ScanProgress progress,
-        Action<int> onProgress,
+        ScanProgressHandler onProgress,
         CancellationToken cancellationToken)
     {
+        var expected = Math.Max(1, request.Runtime * request.SamplesPerSecond);
+        Action<int> onFirstPass = done => onProgress(ScanStage.FirstPass, Math.Min(1, done / expected));
         var all = new SampleRange(0, null, 1);
         if (request.Speed == ScanSpeed.Thorough)
         {
-            var pass = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.None, progress, onProgress, cancellationToken).ConfigureAwait(false);
+            var pass = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.None, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
             return new ScanResult(pass.AspectRatio, pass.SampleCount, pass.Scores);
         }
 
-        var coarse = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.KeyFramesOnly, progress, onProgress, cancellationToken).ConfigureAwait(false);
+        var coarse = await ScanRangeAsync(scorer, triggers, request, all, FrameSkipping.KeyFramesOnly, progress, onFirstPass, cancellationToken).ConfigureAwait(false);
         var keyFrames = coarse.Changes;
         if (coarse.SampleCount == 0)
         {
@@ -67,7 +83,7 @@ public sealed class VideoScanner
         // Key frames say nothing about what follows the last one, not even how long the video goes on.
         var last = keyFrames[^1];
         var end = (int)Math.Ceiling((request.Runtime > 0 ? request.Runtime : LongestTail) * request.SamplesPerSecond);
-        var tail = end > last ? await LookAsync(last, end, 1).ConfigureAwait(false) : null;
+        var tail = end > last ? await LookAsync(last, end, 1, _ => onProgress(ScanStage.Gaps, 0)).ConfigureAwait(false) : null;
         var scores = tail is null || tail.SampleCount == 0
             ? coarse.Scores.Select(s => s.ToArray()).ToArray() // a copy: the original belongs to the progress
             : coarse.Scores.Zip(tail.Scores, (head, rest) => head[..last].Concat(rest).ToArray()).ToArray();
@@ -75,9 +91,10 @@ public sealed class VideoScanner
 
         // Some encoders place key frames far apart, and things can come and go between them.
         var stride = Math.Max(1, (int)(BlindSpotSampling * request.SamplesPerSecond));
-        foreach (var (from, to) in keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > LongestBlindSpot * request.SamplesPerSecond))
+        var gaps = keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > LongestBlindSpot * request.SamplesPerSecond).ToList();
+        await foreach (var (part, from, to) in LookAtAllAsync(gaps, stride, ScanStage.Gaps).ConfigureAwait(false))
         {
-            Replace(await LookAsync(from, to, stride).ConfigureAwait(false), from, to);
+            Replace(part, from, to);
             for (var i = from; i < to; i += stride)
             {
                 seen.Add(i);
@@ -87,17 +104,28 @@ public sealed class VideoScanner
         var reported = request.PartsToCheck
             .Select(p => ((int)(p.Start * request.SamplesPerSecond), (int)Math.Ceiling(p.End * request.SamplesPerSecond)))
             .ToList();
-        foreach (var (from, to) in CloserLook.Find(scores, seen.ToList(), reported))
+        await foreach (var (part, from, to) in LookAtAllAsync(CloserLook.Find(scores, seen.ToList(), reported), 1, ScanStage.CloserLook).ConfigureAwait(false))
         {
-            Replace(await LookAsync(from, to, 1).ConfigureAwait(false), from, to);
+            Replace(part, from, to);
         }
 
         return new ScanResult(coarse.AspectRatio, scores[0].Length, scores);
 
-        async Task<ScanResult> LookAsync(int from, int to, int every)
+        async IAsyncEnumerable<(ScanResult Part, int From, int To)> LookAtAllAsync(IReadOnlyList<(int From, int To)> parts, int every, ScanStage stage)
+        {
+            var total = (double)parts.Sum(p => p.To - p.From);
+            var before = 0;
+            foreach (var (from, to) in parts)
+            {
+                yield return (await LookAsync(from, to, every, done => onProgress(stage, Math.Min(1, (before + (done * every)) / total))).ConfigureAwait(false), from, to);
+                before += to - from;
+            }
+        }
+
+        async Task<ScanResult> LookAsync(int from, int to, int every, Action<int> onPart)
         {
             var skipping = every > 1 ? FrameSkipping.Unreferenced : FrameSkipping.None;
-            var part = await ScanRangeAsync(scorer, triggers, request, new SampleRange(from, to, every), skipping, progress, _ => { }, cancellationToken).ConfigureAwait(false);
+            var part = await ScanRangeAsync(scorer, triggers, request, new SampleRange(from, to, every), skipping, progress, onPart, cancellationToken).ConfigureAwait(false);
             return new ScanResult(
                 part.AspectRatio,
                 part.SampleCount * every,

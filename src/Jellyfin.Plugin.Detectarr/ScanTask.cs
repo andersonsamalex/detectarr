@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -57,7 +58,13 @@ public sealed class ScanTask(
         }
 
         var videos = GetVideos(settings);
+        logger.LogInformation(
+            "Detectarr: Checking {Count} videos for {Triggers} triggers, {Use} votes from DoesTheDogDie.com",
+            videos.Count,
+            settings.Triggers.Count,
+            community is null ? "without" : "with");
         ClipScorer? scorer = null;
+        var scanned = 0;
         var failed = 0;
         var ruledOut = 0;
         try
@@ -66,14 +73,20 @@ public sealed class ScanTask(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var index = i;
+                var position = $"[{i + 1}/{videos.Count}]";
                 try
                 {
-                    await ProcessAsync(videos[i], fraction => progress.Report(100 * (index + fraction) / videos.Count)).ConfigureAwait(false);
+                    await ProcessAsync(videos[i], position, fraction => progress.Report(100 * (index + fraction) / videos.Count)).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogInformation("Detectarr: {Position} Stopped. The next run continues from here", position);
+                    throw;
                 }
                 catch (Exception ex) when (ex is not (OperationCanceledException or ModelUnavailableException))
                 {
                     failed++;
-                    logger.LogError(ex, "Could not scan {Path}", videos[i].Path);
+                    logger.LogError(ex, "Detectarr: {Position} Could not scan {Path}", position, videos[i].Path);
                 }
 
                 progress.Report(100d * (i + 1) / videos.Count);
@@ -84,9 +97,14 @@ public sealed class ScanTask(
             scorer?.Dispose();
         }
 
-        logger.LogInformation("Checked {Count} videos, {RuledOut} needed no scan thanks to DoesTheDogDie.com, {Failed} failed", videos.Count, ruledOut, failed);
+        logger.LogInformation(
+            "Detectarr: Checked {Count} videos: {Scanned} scanned now, {RuledOut} ruled out on DoesTheDogDie.com, {Failed} failed",
+            videos.Count,
+            scanned,
+            ruledOut,
+            failed);
 
-        async Task ProcessAsync(Video video, Action<double> onProgress)
+        async Task ProcessAsync(Video video, string position, Action<double> onProgress)
         {
             var file = new FileInfo(video.Path);
             var thoroughSource = string.Create(
@@ -110,8 +128,11 @@ public sealed class ScanTask(
             if (triggers.Count == 0 && settings.Triggers.Count > 0)
             {
                 ruledOut++;
+                logger.LogInformation("Detectarr: {Position} Skipping {Path}, ruled out on DoesTheDogDie.com", position, video.Path);
             }
 
+            var clock = Stopwatch.StartNew();
+            var isScanned = false;
             if (triggers.Any(t => scan?.Scores.ContainsKey(t.Prompts.Key) != true))
             {
                 scorer ??= await CreateScorerAsync(settings, cancellationToken).ConfigureAwait(false);
@@ -128,13 +149,20 @@ public sealed class ScanTask(
                     ? []
                     : await community!.FindPartsAsync(video, known, triggers.Select(t => t.TopicId).Distinct().ToList(), runtime, cancellationToken).ConfigureAwait(false);
 
-                logger.LogInformation(isResumed ? "Scanning {Path}, continuing where it was interrupted" : "Scanning {Path}", video.Path);
+                logger.LogInformation(
+                    "Detectarr: {Position} {Action} {Path} for {Wanted} of {Triggers} triggers",
+                    position,
+                    isResumed ? "Continuing with" : "Scanning",
+                    video.Path,
+                    triggers.Count,
+                    settings.Triggers.Count);
                 if (parts.Count > 0)
                 {
-                    logger.LogInformation("Takes a closer look at {Count} moments reported on DoesTheDogDie.com", parts.Count);
+                    logger.LogInformation("Detectarr: {Position} Will take a closer look at {Count} moments reported on DoesTheDogDie.com", position, parts.Count);
                 }
 
                 var expected = Math.Max(1, runtime * settings.SamplesPerSecond);
+                var nextReport = TimeSpan.FromMinutes(1);
                 ScanResult result;
                 try
                 {
@@ -143,7 +171,7 @@ public sealed class ScanTask(
                         wanted,
                         new ScanRequest(mediaEncoder.EncoderPath, video.Path, runtime, settings.SamplesPerSecond, settings.Speed, settings.Detail, settings.Threads) { PartsToCheck = parts },
                         progress,
-                        done => onProgress(Math.Min(1, done / expected)),
+                        Report,
                         cancellationToken).ConfigureAwait(false);
                 }
                 catch
@@ -161,7 +189,8 @@ public sealed class ScanTask(
                 if (result.SampleCount < expected * 0.95)
                 {
                     logger.LogWarning(
-                        "Only {Scanned:F0} of {Runtime:F0} seconds of {Path} could be decoded; there will be no warnings after that",
+                        "Detectarr: {Position} Only {Scanned:F0} of {Runtime:F0} seconds of {Path} could be decoded; there will be no warnings after that",
+                        position,
                         result.SampleCount / settings.SamplesPerSecond,
                         runtime,
                         video.Path);
@@ -177,11 +206,44 @@ public sealed class ScanTask(
                 scan = new CachedScan(source, settings.SamplesPerSecond, result.AspectRatio, scores);
                 await cache.SaveAsync(video.Id, scan, cancellationToken).ConfigureAwait(false);
                 cache.Delete<CachedProgress>(video.Id);
+                scanned++;
+                isScanned = true;
+
+                void Report(ScanStage stage, double fraction)
+                {
+                    if (stage == ScanStage.FirstPass)
+                    {
+                        onProgress(fraction);
+                    }
+
+                    if (clock.Elapsed >= nextReport)
+                    {
+                        nextReport = clock.Elapsed + TimeSpan.FromMinutes(1);
+                        logger.LogInformation(
+                            "Detectarr: {Position} {Percent:F0}% of {Stage} after {Minutes:F0} min: {File}",
+                            position,
+                            Math.Floor(fraction * 100),
+                            stage switch { ScanStage.FirstPass => "the first pass", ScanStage.Gaps => "the gaps", _ => "the closer look" },
+                            clock.Elapsed.TotalMinutes,
+                            Path.GetFileName(video.Path));
+                    }
+                }
+            }
+
+            var appearances = scan is null ? [] : FindAppearances(scan, triggers, settings, runtime);
+            if (isScanned)
+            {
+                logger.LogInformation(
+                    "Detectarr: {Position} Finished {File} in {Minutes:F1} min, warnings: {Count}",
+                    position,
+                    Path.GetFileName(video.Path),
+                    clock.Elapsed.TotalMinutes,
+                    appearances.Sum(a => a.Count));
             }
 
             var tracks = scan is null
                 ? [] // nothing to look for
-                : await trackBuilder.BuildAsync(video, FindAppearances(scan, triggers, settings, runtime), scan.AspectRatio, settings, cancellationToken).ConfigureAwait(false);
+                : await trackBuilder.BuildAsync(video, appearances, scan.AspectRatio, settings, cancellationToken).ConfigureAwait(false);
             await publisher.PublishAsync(video, tracks, cancellationToken).ConfigureAwait(false);
         }
     }

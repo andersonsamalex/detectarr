@@ -1,3 +1,8 @@
+## 0.4.1.0
+
+- The log shows the progress within a video once a minute, its position in the library, which videos were skipped or finished, and how many warnings they got.
+- Every message starts with "Detectarr:", so that it can be found in logs that leave out the source.
+
 ## 0.4.0.0
 
 - Optional community data from DoesTheDogDie.com: videos for which viewers have ruled out all of your triggers are not scanned, single triggers they have ruled out no longer cause false alarms, and quick scans take a closer look at reported moments. Enter your own API key in the settings to use it.

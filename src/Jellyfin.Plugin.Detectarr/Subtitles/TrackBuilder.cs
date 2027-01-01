@@ -44,7 +44,7 @@ public sealed class TrackBuilder(DialogueReader dialogueReader, ILocalizationMan
 
             if (choice.Source is null)
             {
-                logger.LogInformation("{Path} has no {Language} text subtitles to merge with the indicators", video.Path, viewerLanguage);
+                logger.LogInformation("Detectarr: {Path} has no {Language} text subtitles to merge with the indicators", video.Path, viewerLanguage);
                 return null;
             }
 
@@ -56,7 +56,7 @@ public sealed class TrackBuilder(DialogueReader dialogueReader, ILocalizationMan
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // The indicators alone are still better than nothing.
-                logger.LogWarning(ex, "Could not merge the subtitles of {Path} with the indicators", video.Path);
+                logger.LogWarning(ex, "Detectarr: Could not merge the subtitles of {Path} with the indicators", video.Path);
                 return null;
             }
         }

@@ -112,7 +112,7 @@ public sealed class SubtitlePublisher(
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && i + 1 < folders.Length)
             {
-                logger.LogDebug("Cannot write {Path} ({Reason}); using the metadata folder instead", path, ex.Message);
+                logger.LogDebug("Detectarr: Cannot write {Path} ({Reason}); using the metadata folder instead", path, ex.Message);
             }
         }
     }
@@ -132,7 +132,7 @@ public sealed class SubtitlePublisher(
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(ex, "Cannot delete outdated subtitle {Path}", path);
+            logger.LogWarning(ex, "Detectarr: Cannot delete outdated subtitle {Path}", path);
         }
     }
 }

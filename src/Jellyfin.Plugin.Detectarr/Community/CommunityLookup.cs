@@ -87,11 +87,11 @@ public sealed class CommunityLookup(CommunityClient client, ItemCache cache, ILo
         catch (CommunityRefusedException ex)
         {
             _isRefused = true;
-            logger.LogError("{Problem} Videos it was not asked about yet are scanned without it", ex.Message);
+            logger.LogError("Detectarr: {Problem} Videos it was not asked about yet are scanned without it", ex.Message);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Could not ask DoesTheDogDie.com about {Title}", title.Name);
+            logger.LogWarning(ex, "Detectarr: Could not ask DoesTheDogDie.com about {Title}", title.Name);
         }
 
         return null;

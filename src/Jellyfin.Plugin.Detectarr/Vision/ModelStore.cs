@@ -36,7 +36,7 @@ public sealed class ModelStore(IApplicationPaths paths, IHttpClientFactory httpC
 
         // Only a complete, verified file ever gets the final name.
         var partial = path + ".partial";
-        logger.LogInformation("Downloading {Url}", BaseUrl + name);
+        logger.LogInformation("Detectarr: Downloading {Url}", BaseUrl + name);
         try
         {
             var client = httpClientFactory.CreateClient(NamedClient.Default);
