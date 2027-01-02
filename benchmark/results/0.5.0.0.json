@@ -1,0 +1,48 @@
+{
+  "version": "0.5.0.0",
+  "snakes": 45,
+  "found": 27,
+  "falseAlarms": 3,
+  "lateByOver1s": 0.111,
+  "earlyByOver2s": 0.0,
+  "staysOver2s": 0.0,
+  "goneOver1sEarly": 0.0,
+  "medianStart": -0.3,
+  "missed": [
+    "Film 01 129-144 s",
+    "Film 02 72-79 s",
+    "Film 02 117-121 s",
+    "Film 03 7-12 s",
+    "Film 03 94-97 s",
+    "Film 04 29-31 s",
+    "Film 04 72-73 s",
+    "Film 05 50-56 s",
+    "Film 06 36-40 s",
+    "Film 06 90-94 s",
+    "Film 07 5-6 s",
+    "Film 07 42-62 s",
+    "Film 09 10-13 s",
+    "Film 09 115-119 s",
+    "Film 09 155-166 s",
+    "Film 10 171-176 s",
+    "Film 11 50-51 s",
+    "Film 12 26-29 s"
+  ],
+  "falseAlarmList": [
+    {
+      "where": "Film 10 98-104 s",
+      "what": "rope"
+    },
+    {
+      "where": "Film 12 47-49 s",
+      "what": "snail"
+    },
+    {
+      "where": "Film 12 86-89 s",
+      "what": "slug"
+    }
+  ],
+  "processorMinutes": 12.3,
+  "minutes": 6.7,
+  "peakMemoryMB": 900
+}

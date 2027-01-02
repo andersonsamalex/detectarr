@@ -22,7 +22,7 @@ public sealed class VisualModel : IDisposable
     private readonly ViewFormat _views;
     private readonly ModelHost _host;
     private readonly ILogger _logger;
-    private InferenceSession _session;
+    private InferenceSession? _session;
 
     public VisualModel(string path, ViewFormat views, ModelHost host, ILogger logger)
     {
@@ -43,22 +43,32 @@ public sealed class VisualModel : IDisposable
         {
             try
             {
-                return Embeddings.Run(_session, views, shape);
+                return Embeddings.Run(_session!, views, shape);
             }
             catch (Exception ex) when (ex is OnnxRuntimeException or InvalidDataException)
             {
                 // Happens when a driver resets or runs out of memory, for example because of transcoding.
                 _logger.LogWarning(ex, "Detectarr: The graphics card failed. Continuing on the processor");
-                _session.Dispose();
+                _session!.Dispose();
                 IsOnGraphicsCard = false;
                 _session = CreateCpuSession();
             }
         }
 
-        return Embeddings.Run(_session, views, shape);
+        return Embeddings.Run(_session ??= CreateCpuSession(), views, shape);
     }
 
-    public void Dispose() => _session.Dispose();
+    /// <summary>Frees the memory until the model is needed again. Loading it again is quick, unlike the graphics card test.</summary>
+    public void Rest()
+    {
+        if (!IsOnGraphicsCard)
+        {
+            _session?.Dispose();
+            _session = null;
+        }
+    }
+
+    public void Dispose() => _session?.Dispose();
 
     private InferenceSession CreateCpuSession()
     {

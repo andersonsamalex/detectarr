@@ -1,0 +1,1079 @@
+{
+ "length": 180,
+ "films": [
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/-IELREHX_js.mp4",
+   "start": 900,
+   "sha256": "ed5f0f05bb55d6f0010fe443a0a563203f6f033a49f98f8c0f634e7db4af3337",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/5d0e64f5422582bb",
+     "start": 8.2,
+     "duration": 2.2,
+     "height": 0.9,
+     "x": 0.63,
+     "y": 0.49,
+     "drift": 0.036,
+     "light": 0.7
+    },
+    {
+     "label": "snail",
+     "photo": "test/4b486dc3a1021f25",
+     "start": 28.0,
+     "duration": 16.7,
+     "height": 0.65,
+     "x": 0.98,
+     "y": 0.89,
+     "drift": 0.051,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/eaa0a46feb588242",
+     "start": 61.6,
+     "duration": 12.7,
+     "height": 0.9,
+     "x": 0.94,
+     "y": 1.0,
+     "drift": -0.004,
+     "light": 0.5
+    },
+    {
+     "label": "slug",
+     "photo": "test/fcc76e464cdb6771",
+     "start": 92.7,
+     "duration": 20.0,
+     "height": 0.9,
+     "x": 0.84,
+     "y": 0.4,
+     "drift": -0.013,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/82f7a3ffa7f0a7a5",
+     "start": 128.6,
+     "duration": 15.5,
+     "height": 0.45,
+     "x": 0.64,
+     "y": 0.52,
+     "drift": 0.059,
+     "light": 1
+    },
+    {
+     "label": "dog",
+     "photo": "test/f5c4c07c40296880",
+     "start": 159.5,
+     "duration": 2.2,
+     "height": 0.65,
+     "x": 0.74,
+     "y": 0.38,
+     "drift": 0.001,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/053oq2xB3oU.mkv",
+   "start": 900,
+   "sha256": "8bc75dd11f59ff12c1e8a06b68dffe192413abda20e8d82648ff9b486e36fd8a",
+   "events": [
+    {
+     "label": "lizard",
+     "photo": "test/cad548a3c402923e",
+     "start": 8.1,
+     "duration": 2.5,
+     "height": 0.65,
+     "x": 0.15,
+     "y": 0.79,
+     "drift": -0.027,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/0ae2888ec25ba342",
+     "start": 27.3,
+     "duration": 5.2,
+     "height": 0.45,
+     "x": 0.04,
+     "y": 0.28,
+     "drift": -0.058,
+     "light": 0.5
+    },
+    {
+     "label": "hockey",
+     "photo": "test/c8eb5edddae9a94b",
+     "start": 48.9,
+     "duration": 3.7,
+     "height": 0.9,
+     "x": 0.43,
+     "y": 0.16,
+     "drift": 0.029,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/3a6a0368ccfbcc53",
+     "start": 72.4,
+     "duration": 6.7,
+     "height": 0.45,
+     "x": 0.49,
+     "y": 1.0,
+     "drift": 0.053,
+     "light": 0.5
+    },
+    {
+     "label": "rope",
+     "photo": "test/097a164996bab7cd",
+     "start": 93.9,
+     "duration": 5.7,
+     "height": 0.45,
+     "x": 0.14,
+     "y": 0.35,
+     "drift": 0.021,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/3f2283b1beb6ca60",
+     "start": 117.2,
+     "duration": 4.2,
+     "height": 0.45,
+     "x": 0.05,
+     "y": 0.72,
+     "drift": 0.007,
+     "light": 0.5
+    },
+    {
+     "label": "snail",
+     "photo": "test/60d4652976177416",
+     "start": 137.7,
+     "duration": 5.2,
+     "height": 0.65,
+     "x": 0.04,
+     "y": 0.29,
+     "drift": -0.018,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/6c834f1a1ba3b936",
+     "start": 159.8,
+     "duration": 11.2,
+     "height": 0.65,
+     "x": 0.26,
+     "y": 0.97,
+     "drift": 0.008,
+     "light": 0.5
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/2DUITARAsWQ.mp4",
+   "start": 900,
+   "sha256": "f05789ed08faba2fef6eef52669e64401e8ac95f54a956e0ffc8dfeb84638260",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/302dcc08947e8b09",
+     "start": 6.6,
+     "duration": 5.7,
+     "height": 0.45,
+     "x": 0.5,
+     "y": 0.73,
+     "drift": -0.002,
+     "light": 0.5
+    },
+    {
+     "label": "slug",
+     "photo": "test/4d8c0ee4fa6eda5d",
+     "start": 27.7,
+     "duration": 10.5,
+     "height": 0.45,
+     "x": 0.08,
+     "y": 0.2,
+     "drift": -0.038,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/7d8a18ad4ca79e06",
+     "start": 56.5,
+     "duration": 2.0,
+     "height": 0.65,
+     "x": 0.54,
+     "y": 0.94,
+     "drift": 0.019,
+     "light": 1
+    },
+    {
+     "label": "dog",
+     "photo": "test/57b088eb7c61338a",
+     "start": 73.5,
+     "duration": 1.7,
+     "height": 0.65,
+     "x": 0.88,
+     "y": 0.81,
+     "drift": 0.02,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/c9631f410ba74f8b",
+     "start": 94.1,
+     "duration": 3.2,
+     "height": 0.65,
+     "x": 0.03,
+     "y": 0.19,
+     "drift": 0.037,
+     "light": 1
+    },
+    {
+     "label": "lizard",
+     "photo": "test/669bfdf3a0254c42",
+     "start": 112.8,
+     "duration": 2.7,
+     "height": 0.9,
+     "x": 0.92,
+     "y": 0.23,
+     "drift": 0.023,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/335ac4b48d0bd74b",
+     "start": 130.3,
+     "duration": 3.7,
+     "height": 0.45,
+     "x": 0.2,
+     "y": 0.74,
+     "drift": -0.047,
+     "light": 0.5
+    },
+    {
+     "label": "hockey",
+     "photo": "test/a0abe94bde0fc87f",
+     "start": 150.0,
+     "duration": 5.7,
+     "height": 0.45,
+     "x": 0.65,
+     "y": 0.48,
+     "drift": 0.035,
+     "light": 0.7
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/2PpxiG0WU18.mkv",
+   "start": 900,
+   "sha256": "3e7e8e72865ea606979646adefa824abc93bca2ec8ca69f47cbde49d7b730548",
+   "events": [
+    {
+     "label": "rope",
+     "photo": "test/5fb0fedb872a500a",
+     "start": 8.5,
+     "duration": 5.2,
+     "height": 0.9,
+     "x": 0.52,
+     "y": 0.02,
+     "drift": 0.011,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/ff0609ba267912f9",
+     "start": 29.3,
+     "duration": 1.5,
+     "height": 0.45,
+     "x": 0.14,
+     "y": 0.56,
+     "drift": 0.055,
+     "light": 1
+    },
+    {
+     "label": "snail",
+     "photo": "test/a2d0d4373b24746f",
+     "start": 47.2,
+     "duration": 10.0,
+     "height": 0.45,
+     "x": 0.83,
+     "y": 0.65,
+     "drift": 0.001,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/6ced667851f25d08",
+     "start": 71.6,
+     "duration": 1.5,
+     "height": 0.65,
+     "x": 0.74,
+     "y": 0.31,
+     "drift": 0.011,
+     "light": 1
+    },
+    {
+     "label": "slug",
+     "photo": "test/073511a9ae654577",
+     "start": 90.3,
+     "duration": 6.5,
+     "height": 0.65,
+     "x": 0.36,
+     "y": 0.18,
+     "drift": 0.046,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/b4621f77dc897f6d",
+     "start": 112.4,
+     "duration": 3.5,
+     "height": 0.9,
+     "x": 0.62,
+     "y": 0.16,
+     "drift": -0.035,
+     "light": 0.5
+    },
+    {
+     "label": "dog",
+     "photo": "test/269307accce8da66",
+     "start": 131.4,
+     "duration": 6.2,
+     "height": 0.9,
+     "x": 0.12,
+     "y": 0.39,
+     "drift": -0.03,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/abe81cc5ff0910ae",
+     "start": 152.4,
+     "duration": 5.5,
+     "height": 0.9,
+     "x": 0.24,
+     "y": 0.96,
+     "drift": 0.008,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/9QbzS8bZXFE.mkv",
+   "start": 900,
+   "sha256": "f219963008e98297558c3237c4674ddb2acc1b14b11c84b5a55fcdd75c294176",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/e68f272ac7b9af15",
+     "start": 6.0,
+     "duration": 7.7,
+     "height": 0.65,
+     "x": 0.52,
+     "y": 0.34,
+     "drift": 0.051,
+     "light": 1
+    },
+    {
+     "label": "lizard",
+     "photo": "test/3d617d0415a96590",
+     "start": 30.4,
+     "duration": 4.5,
+     "height": 0.45,
+     "x": 0.69,
+     "y": 0.3,
+     "drift": -0.058,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/7a0c5f6593bc7262",
+     "start": 50.5,
+     "duration": 5.2,
+     "height": 0.65,
+     "x": 0.45,
+     "y": 0.57,
+     "drift": 0.049,
+     "light": 1
+    },
+    {
+     "label": "hockey",
+     "photo": "test/15cdf068f1cc0c01",
+     "start": 74.8,
+     "duration": 1.0,
+     "height": 0.45,
+     "x": 0.72,
+     "y": 0.19,
+     "drift": -0.041,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/c73770beb04a7f83",
+     "start": 91.4,
+     "duration": 2.0,
+     "height": 0.45,
+     "x": 0.68,
+     "y": 0.19,
+     "drift": 0.048,
+     "light": 1
+    },
+    {
+     "label": "rope",
+     "photo": "test/1c2d2340667e189a",
+     "start": 107.9,
+     "duration": 5.0,
+     "height": 0.65,
+     "x": 0.19,
+     "y": 0.47,
+     "drift": 0.029,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/529f8f87a44f4136",
+     "start": 131.9,
+     "duration": 8.2,
+     "height": 0.65,
+     "x": 0.26,
+     "y": 0.74,
+     "drift": 0.059,
+     "light": 0.7
+    },
+    {
+     "label": "snail",
+     "photo": "test/71a1e43ad32d130a",
+     "start": 156.6,
+     "duration": 9.7,
+     "height": 0.65,
+     "x": 0.45,
+     "y": 0.17,
+     "drift": -0.027,
+     "light": 0.5
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/-OyDO1g74vc.mp4",
+   "start": 900,
+   "sha256": "9e604b0deae0a1ebea189d7e2fd066fe0de5f0c09219c9b08b0a13dd276b7e4b",
+   "events": [
+    {
+     "label": "slug",
+     "photo": "test/18d4e6f6ea608a7b",
+     "start": 9.7,
+     "duration": 7.7,
+     "height": 0.65,
+     "x": 0.24,
+     "y": 0.9,
+     "drift": -0.048,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/01ca1add8d9f3338",
+     "start": 35.8,
+     "duration": 4.7,
+     "height": 0.45,
+     "x": 0.15,
+     "y": 0.93,
+     "drift": -0.001,
+     "light": 1
+    },
+    {
+     "label": "dog",
+     "photo": "test/4d3ffcb2f8220d20",
+     "start": 57.8,
+     "duration": 13.7,
+     "height": 0.65,
+     "x": 0.19,
+     "y": 0.88,
+     "drift": -0.006,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/e9f9942a3ba822f0",
+     "start": 89.5,
+     "duration": 4.0,
+     "height": 0.65,
+     "x": 0.45,
+     "y": 0.5,
+     "drift": -0.034,
+     "light": 1
+    },
+    {
+     "label": "lizard",
+     "photo": "test/d89682b5d7b10cf1",
+     "start": 110.8,
+     "duration": 1.7,
+     "height": 0.45,
+     "x": 0.42,
+     "y": 0.5,
+     "drift": -0.046,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/9686c6cf73e18a1c",
+     "start": 132.2,
+     "duration": 19.0,
+     "height": 0.65,
+     "x": 0.88,
+     "y": 0.52,
+     "drift": -0.055,
+     "light": 0.5
+    },
+    {
+     "label": "hockey",
+     "photo": "test/c8b12de98d7bfb37",
+     "start": 168.6,
+     "duration": 3.7,
+     "height": 0.45,
+     "x": 0.97,
+     "y": 0.38,
+     "drift": -0.042,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/_dBTTYDRdRQ.webm",
+   "start": 900,
+   "sha256": "aed3bc07f2cee2f1143ba4e634fcb54902024e33fa46f73d1bdea1fd65dea1d4",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/fcf2d5615b2b48a2",
+     "start": 4.6,
+     "duration": 1.7,
+     "height": 0.65,
+     "x": 0.85,
+     "y": 0.24,
+     "drift": -0.003,
+     "light": 1
+    },
+    {
+     "label": "rope",
+     "photo": "test/f72b76d4bbe23e3b",
+     "start": 23.5,
+     "duration": 2.0,
+     "height": 0.9,
+     "x": 0.68,
+     "y": 0.77,
+     "drift": 0.038,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/656b80cdd869d2d4",
+     "start": 41.7,
+     "duration": 20.0,
+     "height": 0.65,
+     "x": 0.97,
+     "y": 0.45,
+     "drift": -0.026,
+     "light": 0.5
+    },
+    {
+     "label": "snail",
+     "photo": "test/32bb5ce4dc081e99",
+     "start": 78.8,
+     "duration": 20.0,
+     "height": 0.45,
+     "x": 0.96,
+     "y": 0.37,
+     "drift": -0.054,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/cf74f43d75eba5aa",
+     "start": 116.8,
+     "duration": 7.2,
+     "height": 0.65,
+     "x": 0.33,
+     "y": 0.34,
+     "drift": -0.054,
+     "light": 0.7
+    },
+    {
+     "label": "slug",
+     "photo": "test/8dd7b6d0537deab4",
+     "start": 139.6,
+     "duration": 5.2,
+     "height": 0.9,
+     "x": 0.23,
+     "y": 0.09,
+     "drift": 0.036,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/25cfe36c5346410a",
+     "start": 161.8,
+     "duration": 1.5,
+     "height": 0.9,
+     "x": 0.48,
+     "y": 0.36,
+     "drift": -0.03,
+     "light": 0.5
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/3_VjIRdXVdM.mkv",
+   "start": 900,
+   "sha256": "0c495f133671d9a1cf43417c84e3f9d7812a3614ab4f51a1c738e0c1ac284539",
+   "events": [
+    {
+     "label": "dog",
+     "photo": "test/d1f0bf8207c1d2f2",
+     "start": 7.3,
+     "duration": 8.5,
+     "height": 0.45,
+     "x": 0.53,
+     "y": 0.7,
+     "drift": -0.039,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/2337210fa8b0397e",
+     "start": 33.6,
+     "duration": 5.5,
+     "height": 0.9,
+     "x": 0.4,
+     "y": 0.41,
+     "drift": -0.034,
+     "light": 1
+    },
+    {
+     "label": "lizard",
+     "photo": "test/20e6b6077a95a36a",
+     "start": 57.1,
+     "duration": 3.7,
+     "height": 0.9,
+     "x": 0.95,
+     "y": 0.11,
+     "drift": 0.038,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/9356b0e774081e5c",
+     "start": 76.8,
+     "duration": 20.2,
+     "height": 0.65,
+     "x": 0.91,
+     "y": 0.28,
+     "drift": -0.01,
+     "light": 1
+    },
+    {
+     "label": "hockey",
+     "photo": "test/18144416b0c583d8",
+     "start": 115.4,
+     "duration": 4.7,
+     "height": 0.45,
+     "x": 0.3,
+     "y": 0.3,
+     "drift": 0.022,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/0bb61915282231e2",
+     "start": 139.0,
+     "duration": 2.7,
+     "height": 0.9,
+     "x": 0.14,
+     "y": 0.25,
+     "drift": -0.041,
+     "light": 1
+    },
+    {
+     "label": "rope",
+     "photo": "test/a2a7d03d6e8ce8ae",
+     "start": 160.2,
+     "duration": 2.2,
+     "height": 0.65,
+     "x": 0.92,
+     "y": 0.88,
+     "drift": -0.03,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/8nO5FFbIAog.webm",
+   "start": 900,
+   "sha256": "36510db62c0ab309200fd4cdf2776dc8739126b7c0afdcbb539a44c0d4b37558",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/807b611d4155b678",
+     "start": 9.9,
+     "duration": 3.0,
+     "height": 0.45,
+     "x": 0.78,
+     "y": 0.65,
+     "drift": -0.02,
+     "light": 0.7
+    },
+    {
+     "label": "snail",
+     "photo": "test/3a6a1b6ca509e2e3",
+     "start": 28.8,
+     "duration": 5.5,
+     "height": 0.9,
+     "x": 0.99,
+     "y": 0.77,
+     "drift": -0.039,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/1823321103dde8fc",
+     "start": 51.8,
+     "duration": 6.2,
+     "height": 0.65,
+     "x": 0.34,
+     "y": 0.27,
+     "drift": 0.034,
+     "light": 0.7
+    },
+    {
+     "label": "slug",
+     "photo": "test/529a22c7fcb67273",
+     "start": 75.8,
+     "duration": 20.0,
+     "height": 0.9,
+     "x": 0.83,
+     "y": 0.75,
+     "drift": 0.007,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/f5fc5eb3275f3c74",
+     "start": 114.7,
+     "duration": 4.2,
+     "height": 0.45,
+     "x": 0.53,
+     "y": 0.52,
+     "drift": 0.047,
+     "light": 0.7
+    },
+    {
+     "label": "dog",
+     "photo": "test/c757c7b0ce36a6ee",
+     "start": 134.2,
+     "duration": 1.5,
+     "height": 0.65,
+     "x": 0.6,
+     "y": 0.88,
+     "drift": -0.015,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/ad41fd6ed69ed73a",
+     "start": 155.2,
+     "duration": 10.7,
+     "height": 0.45,
+     "x": 0.93,
+     "y": 0.9,
+     "drift": -0.012,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/5milLu-6bWI.mp4",
+   "start": 900,
+   "sha256": "e9733bfaefed76df9868c7c72890b80e161c1e9aefc89ee1a4c4ff3ce7e9ec1a",
+   "events": [
+    {
+     "label": "lizard",
+     "photo": "test/d4f6b07ae7ad650d",
+     "start": 10.0,
+     "duration": 3.7,
+     "height": 0.65,
+     "x": 0.76,
+     "y": 0.73,
+     "drift": -0.013,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/e04fd7090a7a3603",
+     "start": 28.8,
+     "duration": 7.0,
+     "height": 0.9,
+     "x": 0.17,
+     "y": 0.36,
+     "drift": -0.046,
+     "light": 0.5
+    },
+    {
+     "label": "hockey",
+     "photo": "test/235398a412d8eb82",
+     "start": 50.6,
+     "duration": 5.2,
+     "height": 0.65,
+     "x": 0.2,
+     "y": 0.99,
+     "drift": -0.058,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/203e207615af212f",
+     "start": 73.6,
+     "duration": 8.7,
+     "height": 0.65,
+     "x": 0.32,
+     "y": 0.58,
+     "drift": -0.031,
+     "light": 0.5
+    },
+    {
+     "label": "rope",
+     "photo": "test/bde7fcfe950b93c7",
+     "start": 98.8,
+     "duration": 10.0,
+     "height": 0.45,
+     "x": 0.47,
+     "y": 0.85,
+     "drift": -0.025,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/0c3e0316409f1565",
+     "start": 125.4,
+     "duration": 10.5,
+     "height": 0.65,
+     "x": 0.81,
+     "y": 0.9,
+     "drift": 0.028,
+     "light": 0.7
+    },
+    {
+     "label": "snail",
+     "photo": "test/5de3759a0fafd6f7",
+     "start": 151.4,
+     "duration": 4.7,
+     "height": 0.45,
+     "x": 0.32,
+     "y": 0.63,
+     "drift": 0.015,
+     "light": 0.5
+    },
+    {
+     "label": "snake",
+     "photo": "test/36ea3a8b9c54f9de",
+     "start": 170.9,
+     "duration": 5.0,
+     "height": 0.45,
+     "x": 0.88,
+     "y": 0.74,
+     "drift": 0.005,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/55Ihr6uVIDA.mkv",
+   "start": 900,
+   "sha256": "576d19b19750f8b3341d68dddda340577bd133203b79778a64e4f334edf9d373",
+   "events": [
+    {
+     "label": "snake",
+     "photo": "test/d574f75ddeac0922",
+     "start": 4.6,
+     "duration": 7.0,
+     "height": 0.65,
+     "x": 0.53,
+     "y": 0.03,
+     "drift": 0.058,
+     "light": 0.5
+    },
+    {
+     "label": "slug",
+     "photo": "test/dcbebd7a9c9760df",
+     "start": 31.1,
+     "duration": 2.5,
+     "height": 0.9,
+     "x": 0.76,
+     "y": 0.81,
+     "drift": -0.051,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/6f3af501e090dd1c",
+     "start": 49.7,
+     "duration": 1.5,
+     "height": 0.65,
+     "x": 0.24,
+     "y": 0.03,
+     "drift": -0.032,
+     "light": 1
+    },
+    {
+     "label": "dog",
+     "photo": "test/4526d36a8348efe4",
+     "start": 69.6,
+     "duration": 2.7,
+     "height": 0.9,
+     "x": 0.1,
+     "y": 0.38,
+     "drift": 0.017,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/df41e4833f17ec48",
+     "start": 87.8,
+     "duration": 5.5,
+     "height": 0.45,
+     "x": 0.7,
+     "y": 0.34,
+     "drift": 0.029,
+     "light": 0.7
+    },
+    {
+     "label": "lizard",
+     "photo": "test/e4cd6bfc83d34ab8",
+     "start": 111.5,
+     "duration": 3.5,
+     "height": 0.9,
+     "x": 0.51,
+     "y": 0.7,
+     "drift": -0.039,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/61c63df82719beac",
+     "start": 133.7,
+     "duration": 8.0,
+     "height": 0.45,
+     "x": 0.76,
+     "y": 0.11,
+     "drift": 0.008,
+     "light": 0.7
+    },
+    {
+     "label": "hockey",
+     "photo": "test/5ce15936b682eedb",
+     "start": 161.1,
+     "duration": 4.0,
+     "height": 0.9,
+     "x": 0.22,
+     "y": 0.5,
+     "drift": 0.053,
+     "light": 1
+    }
+   ]
+  },
+  {
+   "url": "https://s3.amazonaws.com/ava-dataset/trainval/2FIHxnZKg6A.webm",
+   "start": 900,
+   "sha256": "ecc9a9e8ea69bc5e921bcc4e8ad16b3ca1b86a39f81a108d5159ac7967a06d1a",
+   "events": [
+    {
+     "label": "rope",
+     "photo": "test/7f75f2934a5dc748",
+     "start": 6.5,
+     "duration": 3.5,
+     "height": 0.45,
+     "x": 0.59,
+     "y": 0.97,
+     "drift": 0.026,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/72b80744567dc557",
+     "start": 25.5,
+     "duration": 3.7,
+     "height": 0.45,
+     "x": 0.48,
+     "y": 0.94,
+     "drift": 0.007,
+     "light": 1
+    },
+    {
+     "label": "snail",
+     "photo": "test/bcf4a941c88eafc0",
+     "start": 45.4,
+     "duration": 3.5,
+     "height": 0.65,
+     "x": 0.47,
+     "y": 0.84,
+     "drift": -0.027,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/8cfb9a9b63afa1fa",
+     "start": 63.8,
+     "duration": 3.7,
+     "height": 0.65,
+     "x": 0.63,
+     "y": 0.69,
+     "drift": 0.058,
+     "light": 0.7
+    },
+    {
+     "label": "slug",
+     "photo": "test/bcf4a941c88eafc0",
+     "start": 84.8,
+     "duration": 4.2,
+     "height": 0.9,
+     "x": 0.95,
+     "y": 0.07,
+     "drift": 0.058,
+     "light": 0.7
+    },
+    {
+     "label": "snake",
+     "photo": "test/e56b6ee7cd2e0838",
+     "start": 104.7,
+     "duration": 3.2,
+     "height": 0.9,
+     "x": 0.45,
+     "y": 0.91,
+     "drift": 0.014,
+     "light": 0.5
+    },
+    {
+     "label": "dog",
+     "photo": "test/3973152f44d8163d",
+     "start": 125.0,
+     "duration": 9.5,
+     "height": 0.9,
+     "x": 0.23,
+     "y": 0.71,
+     "drift": 0.002,
+     "light": 1
+    },
+    {
+     "label": "snake",
+     "photo": "test/a69b475114c822e6",
+     "start": 150.6,
+     "duration": 9.7,
+     "height": 0.45,
+     "x": 0.11,
+     "y": 0.08,
+     "drift": 0.003,
+     "light": 0.5
+    }
+   ]
+  }
+ ]
+}

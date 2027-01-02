@@ -1,0 +1,30 @@
+{
+  "version": "0.6.0.0",
+  "snakes": 45,
+  "found": 41,
+  "falseAlarms": 2,
+  "lateByOver1s": 0.0,
+  "earlyByOver2s": 0.024,
+  "staysOver2s": 0.0,
+  "goneOver1sEarly": 0.0,
+  "medianStart": -0.3,
+  "missed": [
+    "Film 03 94-97 s",
+    "Film 04 29-31 s",
+    "Film 04 72-73 s",
+    "Film 12 26-29 s"
+  ],
+  "falseAlarmList": [
+    {
+      "where": "Film 04 90-97 s",
+      "what": "slug"
+    },
+    {
+      "where": "Film 07 82-84 s",
+      "what": "snail"
+    }
+  ],
+  "processorMinutes": 23.8,
+  "minutes": 12.2,
+  "peakMemoryMB": 1278
+}

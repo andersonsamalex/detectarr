@@ -56,6 +56,9 @@ public static class FrameReader
                 ? ["-noaccurate_seek", "-ss", Seconds(range.Start)]
                 : ["-ss", Seconds(range.Start)];
         string[] length = range.End is { } end ? ["-t", Seconds(end - range.Start)] : [];
+
+        // Stops decoding at the last picture that is needed, not at the end of the range.
+        string[] count = range.End is { } stop ? ["-frames:v", ((stop - range.Start + range.Every - 1) / range.Every).ToString(CultureInfo.InvariantCulture)] : [];
         string[] skipped = skipping switch
         {
             FrameSkipping.KeyFramesOnly => ["-skip_frame", "nokey"],
@@ -67,7 +70,7 @@ public static class FrameReader
             "-v", "error", "-nostdin", "-filter_threads", "1", "-threads", request.Threads.ToString(CultureInfo.InvariantCulture),
             .. skipped, .. start, .. length,
             "-i", "file:" + request.VideoPath,
-            "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", filter,
+            "-map", "0:V:0", "-an", "-sn", "-dn", "-vf", filter, .. count,
             "-c:v", "ppm", "-f", "image2pipe", "-"
         ];
         foreach (var argument in arguments)

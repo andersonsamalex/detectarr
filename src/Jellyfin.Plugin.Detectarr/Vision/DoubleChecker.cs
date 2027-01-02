@@ -55,6 +55,9 @@ public sealed class DoubleChecker : IDisposable
         return _visual.Embed(views, count).Max(image => Score(image, trigger, others));
     }
 
+    /// <summary>Frees memory for the other model until this one is needed again.</summary>
+    public void Rest() => _visual.Rest();
+
     public void Dispose() => _visual.Dispose();
 
     /// <summary>The softmax share of the trigger descriptions among all descriptions.</summary>

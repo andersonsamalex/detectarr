@@ -122,6 +122,9 @@ This feature is new and has only been tested with a simulated card. Please repor
 Scores are cached, so changing thresholds, timings or appearance takes effect on the next run without scanning again.
 Changing descriptions, look-alikes, frame rate, check interval, speed or detail does scan again.
 
+To start over, press **Reset all detections** at the bottom of the settings. It deletes all results and the subtitle tracks
+made from them, in all libraries. Your settings stay.
+
 ## Troubleshooting
 
 Every message in the server log starts with `Detectarr:`. To follow a scan with the Linux packages:
@@ -154,7 +157,8 @@ journalctl -u jellyfin -f -n 1000 -o cat | grep --line-buffered Detectarr:
   subtitles for videos in the user's own language.
 - Clients that cannot draw ASS need the server to burn it in, which means transcoding.
 - Tracks are saved as `<video>.Detectarr.*.ass` next to the video, or in Jellyfin's metadata folder if the
-  library is read-only or set not to store subtitles with media. Uninstalling the plugin does not delete them.
+  library is read-only or set not to store subtitles with media. Uninstalling the plugin does not delete them, so
+  reset all detections first if you want them gone.
 - Disc images and disc folders are skipped.
 
 ## How it works
@@ -167,8 +171,10 @@ Each frame is cut into overlapping squares, which [SigLIP 2](https://github.com/
 ONNX Runtime) compares with the trigger descriptions and the look-alikes. `TriggerTimeline` turns the scores into
 appearances: two frames in a row have to reach the threshold, short gaps are bridged, and isolated hits are dropped.
 [CLIP](https://github.com/openai/CLIP) ViT-L/14, which is about ten times slower, then looks at the best pictures of every
-suspicious part and compares them with about 500 everyday things as well. One confirmed picture is enough. Start and end are padded by one sample, so warnings are early rather than late. `AssWriter` adds the boxes to an
-empty script or to the dialogue that `DialogueSelector` picked.
+suspicious part and compares them with about 500 everyday things as well. One confirmed picture is enough. Without a
+graphics card it also looks at one picture of each suspicious moment before that part is decoded in full, and what it is
+sure about gets no closer look. Start and end are padded by one sample, so warnings are early rather than late.
+`AssWriter` adds the boxes to an empty script or to the dialogue that `DialogueSelector` picked.
 
 ## Development
 
@@ -176,3 +182,6 @@ empty script or to the dialogue that `DialogueSelector` picked.
 `Directory.Build.props`, describe it in `CHANGELOG.md` and push to `main`; the workflow publishes the package and the
 updated repository manifest. `model/prepare.py` makes the model files from the originals of Google (Apache 2.0) and OpenAI
 (MIT); the workflow publishes them once as a release of their own.
+
+[benchmark](benchmark/README.md) compares versions on fixed test videos. Run it before a release that changes the detection,
+and commit the result.

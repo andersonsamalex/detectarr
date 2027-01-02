@@ -43,6 +43,37 @@ public class QuickScanTests
     public void SkipsWhatWasAlreadySeenSampleBySample()
         => Assert.Equal([(0, 10)], CloserLook.Find([Scores(13, 10, 12)], [0, 10, 11, 12], []));
 
+    private static float[] Sparse(int count, params (int Sample, float Score)[] seen)
+    {
+        var scores = new float[count];
+        foreach (var (sample, score) in seen)
+        {
+            scores.AsSpan(sample).Fill(score);
+        }
+
+        return scores;
+    }
+
+    [Fact]
+    public void NeighbouringSuspiciousPicturesAreOneMoment()
+        => Assert.Equal([new Moment(10, 30, 20)], CloserLook.FindMoments(Sparse(40, (10, 0.3f), (20, 0.5f), (30, 0)), [0, 10, 20, 30], 0.25, 20));
+
+    [Fact]
+    public void OnePictureDoesNotSpeakForALongTime()
+        => Assert.Equal([new Moment(0, 20, 10), new Moment(20, 40, 20)], CloserLook.FindMoments(Sparse(40, (0, 0.3f), (10, 0.9f), (20, 0.6f), (30, 0.4f)), [0, 10, 20, 30], 0.25, 15));
+
+    [Fact]
+    public void WeakMomentsAreNotWorthACheck()
+        => Assert.Empty(CloserLook.FindMoments(Sparse(40, (10, 0.22f), (20, 0)), [0, 10, 20, 30], 0.25, 20));
+
+    [Fact]
+    public void MomentsSeenSampleBySampleNeedNoCloserLook()
+        => Assert.Empty(CloserLook.FindMoments(Sparse(6, (2, 0.5f), (4, 0)), [0, 1, 2, 3, 4, 5], 0.25, 20));
+
+    [Fact]
+    public void AMomentCanReachTheEnd()
+        => Assert.Equal([new Moment(30, 40, 30)], CloserLook.FindMoments(Sparse(40, (30, 0.5f)), [0, 10, 20, 30], 0.25, 20));
+
     [Fact]
     public void GrainIsTheSamePicture()
     {

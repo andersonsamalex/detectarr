@@ -39,6 +39,9 @@ public sealed class TriggerDetector : IDisposable
             .Select(image => _triggers.Select(t => Score(image, t.Trigger, t.LookAlikes)).ToArray())
             .ToArray();
 
+    /// <summary>Frees memory for the other model until this one is needed again.</summary>
+    public void Rest() => _visual.Rest();
+
     public void Dispose() => _visual.Dispose();
 
     /// <summary>The probability of the best description, reduced by the share that the look-alikes have.</summary>

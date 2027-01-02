@@ -53,7 +53,7 @@
                     <div class="fieldDescription">For the quick speed. Higher is faster, but misses triggers that are on screen for less than this time. Videos often have more pictures that are quick to check, and those are always used.</div>
                 </div>
                 <label class="checkboxContainer" style="margin-bottom:0"><input is="emby-checkbox" type="checkbox" id="DoubleCheck" /><span>Double-check warnings with a more accurate model</span></label>
-                <div class="fieldDescription" style="margin-bottom:1.8em">Removes false alarms that stay wrong from frame to frame, such as a hockey stick taken for a snake. Downloads another 550 MB once and looks at up to three pictures of each suspicious part.</div>
+                <div class="fieldDescription" style="margin-bottom:1.8em">Removes false alarms that stay wrong from frame to frame, such as a hockey stick taken for a snake. Downloads another 550 MB once and looks at one to three pictures of each suspicious part, some of them early, so that obvious mistakes cost no time.</div>
                 <div class="inputContainer">
                     <input is="emby-input" type="number" id="ConfirmationThreshold" min="0.01" max="1" step="0.01" required label="Threshold of the more accurate model" />
                     <div class="fieldDescription">Raise it if there are false alarms, lower it if appearances are missed. Changes need no new scan.</div>
@@ -82,6 +82,11 @@
 
                 <p class="fieldDescription">Changes apply the next time the task "Scan videos for triggers" runs (Dashboard, Scheduled Tasks). Only changes to descriptions, look-alikes, frames per second, check interval, speed and detail need a new scan of the videos.</p>
                 <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+
+                <h2 style="margin-top:3em">Start over</h2>
+                <p class="fieldDescription">Deletes everything that was detected, in all libraries, and the subtitle tracks made from it. Your settings stay. The next run scans every video again.</p>
+                <button is="emby-button" type="button" id="detectarrReset" class="raised block" style="background:#c62828;color:#fff"><span>Reset all detections</span></button>
+                <p id="detectarrResetStatus" role="status"></p>
             </form>
         </div>
     </div>
@@ -221,6 +226,27 @@
                     checks.forEach(id => { field(id).checked = config[id]; });
                     return connect();
                 }).finally(() => Dashboard.hideLoadingMsg());
+            });
+
+            field('detectarrReset').addEventListener('click', () => {
+                const status = field('detectarrResetStatus');
+                const button = field('detectarrReset');
+                Dashboard.confirm('This deletes all detections and all subtitle tracks made by Detectarr, and stops a running scan. There will be no warnings until the videos have been scanned again, which can take days for a large library. It cannot be undone.', 'Reset all detections?', confirmed => {
+                    if (!confirmed) {
+                        return;
+                    }
+                    button.disabled = true;
+                    status.textContent = 'Resetting...';
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Detectarr/Reset'), dataType: 'json' }).then(result => {
+                        status.textContent = '\u2714 Reset. Subtitle files deleted: ' + result.Deleted + '.'
+                            + (result.Failed ? ' Could not be deleted: ' + result.Failed + ', see the log.' : '')
+                            + ' To scan again, run the task "Scan videos for triggers".';
+                    }, error => {
+                        status.textContent = error && error.status === 409
+                            ? '\u2716 Nothing was deleted: the running scan did not stop. Try again in a minute.'
+                            : '\u2716 The reset failed, see the log of Jellyfin.';
+                    }).finally(() => { button.disabled = false; });
+                });
             });
 
             field('detectarrTest').addEventListener('click', connect);

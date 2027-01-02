@@ -14,6 +14,12 @@ public sealed record ScanRequest(string FfmpegPath, string VideoPath, double Run
     /// <summary>Gets the longest time, in seconds, that a quick scan leaves between two pictures.</summary>
     public double CheckInterval { get; init; } = 4;
 
+    /// <summary>
+    /// Gets what removes false alarms before the closer look. Receives the scores so far and the samples that were
+    /// looked at, and returns the scores without what it ruled out.
+    /// </summary>
+    public Func<float[][], IReadOnlyList<int>, Task<float[][]>>? Screen { get; init; }
+
     /// <summary>Gets what the model expects.</summary>
     public ViewFormat Views { get; init; } = ModelStore.Detector.Views;
 }
@@ -90,8 +96,9 @@ public sealed class VideoScanner
         seen.UnionWith(Enumerable.Range(last, scores[0].Length - last));
 
         // Some encoders place key frames far apart, and things can come and go between them.
+        // A key frame can be up to a sample older than its place says, so the first picture after it comes a sample earlier.
         var stride = Math.Max(1, (int)(request.CheckInterval * request.SamplesPerSecond));
-        var gaps = keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > stride).ToList();
+        var gaps = keyFrames.Zip(keyFrames.Skip(1)).Where(gap => gap.Second - gap.First > stride).Select(gap => (gap.First + Math.Max(1, stride - 1), gap.Second)).ToList();
         await foreach (var (part, from, to) in LookAtAllAsync(gaps, stride, ScanStage.Gaps).ConfigureAwait(false))
         {
             Replace(part, from, to);
@@ -101,10 +108,17 @@ public sealed class VideoScanner
             }
         }
 
+        if (request.Screen is not null)
+        {
+            scores = await request.Screen(scores, seen.ToList()).ConfigureAwait(false);
+        }
+
         var reported = request.PartsToCheck
             .Select(p => ((int)(p.Start * request.SamplesPerSecond), (int)Math.Ceiling(p.End * request.SamplesPerSecond)))
             .ToList();
-        await foreach (var (part, from, to) in LookAtAllAsync(CloserLook.Find(scores, seen.ToList(), reported), 1, ScanStage.CloserLook).ConfigureAwait(false))
+
+        // The first sample of every range was already looked at.
+        await foreach (var (part, from, to) in LookAtAllAsync(CloserLook.Find(scores, seen.ToList(), reported).Select(r => (r.Start + 1, r.End)).ToList(), 1, ScanStage.CloserLook).ConfigureAwait(false))
         {
             Replace(part, from, to);
         }

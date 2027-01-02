@@ -1,3 +1,10 @@
+## 0.7.0.0
+
+- Faster scans on processors. The more accurate model now looks at one picture of each suspicious moment before the closer look, so that obvious mistakes cost no more time. It also stops after one picture if that is clearly not the trigger.
+- Checking the gaps between key frames no longer looks at the key frames again, and stops decoding at the last picture it needs.
+- A red button at the bottom of the settings deletes all detections and the subtitle tracks made from them, to start over.
+- Videos that are already scanned are not scanned again.
+
 ## 0.6.0.0
 
 - **All videos are scanned again**, because detection works differently and the old scores cannot be compared. Every trigger starts with the new default threshold of 0.25; your other settings stay.

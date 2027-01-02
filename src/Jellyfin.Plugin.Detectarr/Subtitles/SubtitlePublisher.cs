@@ -27,7 +27,8 @@ public sealed class SubtitlePublisher(
     public static bool IsOurName(string path) => Path.GetFileName(path).Contains(Tag, StringComparison.Ordinal);
 
     /// <summary>Makes the given tracks the only ones of ours that the video has.</summary>
-    public async Task PublishAsync(Video video, IReadOnlyList<SubtitleTrack> tracks, CancellationToken cancellationToken)
+    /// <returns>How many older files were deleted, and how many could not be.</returns>
+    public async Task<(int Deleted, int Failed)> PublishAsync(Video video, IReadOnlyList<SubtitleTrack> tracks, CancellationToken cancellationToken)
     {
         var baseName = Path.GetFileNameWithoutExtension(video.Path);
         var mediaFolder = video.ContainingFolderPath;
@@ -43,6 +44,7 @@ public sealed class SubtitlePublisher(
         }
 
         // Remove what earlier runs left under another location, language or flag combination.
+        var (deleted, failed) = (0, 0);
         foreach (var folder in new[] { mediaFolder, internalFolder }.Where(Directory.Exists))
         {
             foreach (var path in Directory.EnumerateFiles(folder).ToList())
@@ -51,14 +53,21 @@ public sealed class SubtitlePublisher(
                     && !written.Contains(path)
                     && await IsOursAsync(path, cancellationToken).ConfigureAwait(false))
                 {
-                    TryDelete(path);
+                    if (TryDelete(path))
+                    {
+                        deleted++;
+                    }
+                    else
+                    {
+                        failed++;
+                    }
                 }
             }
         }
 
         if (written.SetEquals(video.SubtitleFiles.Where(IsOurName)))
         {
-            return;
+            return (deleted, failed);
         }
 
         // Jellyfin's own change detection notices the subtitle files and re-reads the streams.
@@ -73,6 +82,8 @@ public sealed class SubtitlePublisher(
         {
             Directory.Delete(cached, true);
         }
+
+        return (deleted, failed);
     }
 
     /// <summary>Jellyfin reads the track title, language and flags from the file name.</summary>
@@ -124,15 +135,17 @@ public sealed class SubtitlePublisher(
         return await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) == AssWriter.Marker;
     }
 
-    private void TryDelete(string path)
+    private bool TryDelete(string path)
     {
         try
         {
             File.Delete(path);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(ex, "Detectarr: Cannot delete outdated subtitle {Path}", path);
+            return false;
         }
     }
 }
